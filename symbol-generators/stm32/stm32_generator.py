@@ -31,8 +31,7 @@ if common not in sys.path:
     sys.path.insert(0, common)
 
 import kicad_sym
-from DrawingElements import Drawing, DrawingPin, DrawingRectangle, ElementFill
-from Point import Point
+from chip_symbols import ChipPin, ChipSymbol, pinkey, split_pin_groups_by_name
 
 # Device which appear in the CubeMX chip database, but do not seem to be orderable, or which we do not want to include
 # for other reasons.
@@ -67,29 +66,8 @@ datasheet_fixups = {
 _PINNAME_MATCH = re.compile("[^ /-]*(-$)?")
 
 
-def pinkey(pin):
-    """Split pin name into alphabetic and numeric parts and parse numeric parts, for
-    sorting. Example:
-
-    'DDR1_DQ15B' -> ('DDR', 1, '_DQ', 15, 'B')
-    """
-    return tuple(
-        [
-            int(num) if num else char
-            for num, char in re.findall("([0-9]+)|([^0-9]+)", pin.name)
-        ]
-    )
-
-
-@dataclass
-class DataPin:
-    num: str  # may also be an BGA pin coordinate
-    name: str
-    pintype: str
-    altfuncs: list = field(default_factory=list)
-    graphical_type: str = "other"
-    electrical_type: str = "input"
-
+@dataclass(eq=False)
+class STM32Pin(ChipPin):
     def __post_init__(self):
         # Maps regex for {XML pintype}/{XML pin name} to {graphical}/{electrical} type.
         # Graphical type is used by this script further down to determine placement,
@@ -135,32 +113,6 @@ class DataPin:
                 break
         else:
             self.graphical_type = "other"
-
-    def draw(self, pin_length=200, direction="left", x=0, y=0, visible=True):
-        visibility = (
-            DrawingPin.PinVisibility.VISIBLE
-            if visible
-            else DrawingPin.PinVisibility.INVISIBLE
-        )  # NOQA
-        orientation = getattr(DrawingPin.PinOrientation, direction.upper())
-        el_type = getattr(
-            DrawingPin.PinElectricalType, f"EL_TYPE_{self.electrical_type.upper()}"
-        )
-
-        # invisible stacked power pins should have passive electrical type or the linter gets angry
-        if self.electrical_type == "power_input" and not visible:
-            el_type = DrawingPin.PinElectricalType.EL_TYPE_PASSIVE
-
-        return DrawingPin(
-            Point(x, y),
-            self.num,
-            orientation=orientation,
-            visibility=visibility,
-            pin_length=pin_length,
-            name=self.name,
-            altfuncs=self.altfuncs,
-            el_type=el_type,
-        )
 
 
 class Device:
@@ -675,7 +627,7 @@ class Device:
                     )
 
             name = _PINNAME_MATCH.match(name).group()
-            pins_by_number[pos].append(DataPin(pos, name, pintype, altfuncs))
+            pins_by_number[pos].append(STM32Pin(pos, name, pintype, altfuncs))
 
         # If this part has a power pad, we have to add it manually
         if (
@@ -688,7 +640,7 @@ class Device:
             # Create power pad pin
             if powerpinnumber not in pins_by_number:
                 pins_by_number[powerpinnumber].append(
-                    DataPin(powerpinnumber, "VSS", "Power")
+                    STM32Pin(powerpinnumber, "VSS", "Power")
                 )
 
         # Merge pins where multiple pins of the die are bonded out to a single pin on the package.
@@ -710,7 +662,7 @@ class Device:
                                 f"{func.name} ({pin.name})", func.etype, func.shape
                             )
                         )
-                merged = DataPin(
+                merged = STM32Pin(
                     pos,
                     "/".join(pin.name for pin in pin_list),
                     pin_list[0].pintype,
@@ -719,224 +671,60 @@ class Device:
                 self.pins.append(merged)
 
     def create_symbol(self, lib, keywords, desc, datasheet):
-        # Make the symbol
-        self.symbol = kicad_sym.KicadSymbol.new(
-            self.name,
-            lib.filename,
-            "U",
-            self.footprint,
-            datasheet,
-            keywords,
-            desc,
-            self.footprint_filters,
+        symbol = ChipSymbol(
+            self.name, self.footprint, self.footprint_filters, desc, datasheet, keywords
         )
+        symbol.pins += self.pins
+        symbol.stack_pins_by_name("vss")
 
-        lib.symbols.append(self.symbol)
-
-        # Draw the symbol
-        self.draw_symbol()
-
-    def draw_symbol(self):
-        pin_length = 100 if all(len(pin.num) < 3 for pin in self.pins) else 200
-
-        pins = defaultdict(lambda: [])
         # Classify pins
-        for pin in self.pins:
-            pins[pin.graphical_type].append(pin)
-
-        pins = defaultdict(
-            lambda: [], {k: sorted(v, key=pinkey) for k, v in pins.items()}
+        symbol.assign_pins(left=["reset", "boot", "special_power", "clock", "other"])
+        monoio = list(symbol.pins_of_type("monoio"))
+        symbol.pins_left.extend(
+            split_pin_groups_by_name(
+                monoio,
+                [
+                    "DDR_BA.*",
+                    "DDR_A.*",
+                    "DDR_DQM.*",
+                    "DDR_DQS.*",
+                    "DDR_DQ.*",
+                    "DDR_.*",
+                    "DSI*",
+                    "JTCK|JTDI|JTDO|JTMS|NJTRST",
+                    "USB.*|OTG.*",
+                    "PDR.*|BYPASS_REG.*",
+                    "ANA.*",
+                ],
+            )
         )
+        for pin in monoio:
+            symbol.pins.remove(pin)
 
-        def split_groups(pins, expr=r".*"):
-            """Split pin list by either a regex or a list of regexes.
-
-            If a single regex is given: Split list into one group for each distinct match value.
-            E.g. for input P1A, P1B, P2A, P2B:
-
-            'P.' -> [P1A, P1B], [P2A, P2B]
-
-            If a list of regexis is given: Split the list into one group for each matching regex.
-            e.g. for input USB_DP, USB_DM, ANA0, ANA1:
-
-            ['USB.*', 'ANA.*'] -> [USB_DP, USB_DM], [ANA0, ANA1]
-            """
-            if isinstance(expr, str):
-                pins = sorted(
-                    ((re.match(expr, pin.name).group(0), pin) for pin in pins),
-                    key=lambda e: e[0],
-                )
-            else:
-                expr = [re.compile(e) for e in [*expr, r".*"]]
-
-                def match_pin(pin):
-                    return next(
-                        i for i, e in enumerate(expr) if e.fullmatch(pinkey(pin)[0])
-                    )
-
-                pins = sorted(
-                    ((match_pin(pin), pin) for pin in pins), key=lambda e: e[0]
-                )
-            return [
-                [e for key, e in group]
-                for _key, group in groupby(pins, key=lambda e: e[0])
-            ]
-
-        monoio_groups = [
-            "DDR_BA.*",
-            "DDR_A.*",
-            "DDR_DQM.*",
-            "DDR_DQS.*",
-            "DDR_DQ.*",
-            "DDR_.*",
-            "JTCK|JTDI|JTDO|JTMS|NJTRST",
-            "USB.*|OTG.*",
-            "PDR.*|BYPASS_REG.*",
-            "ANA.*",
-        ]
-        left = [
-            pins["reset"],
-            pins["boot"],
-            pins["special_power"],
-            pins["clock"],
-            pins["other"],
-            *split_groups(pins["monoio"], monoio_groups),
-            pins["vcap"],
-        ]
-
-        unhandled = [
-            pin.name for pin in pins["port"] if not re.match("P[A-Z][0-9]+", pin.name)
-        ]
-        if unhandled:
+        if unhandled := [
+            pin.name
+            for pin in symbol.pins_of_type("port")
+            if not re.match("P[A-Z][0-9]+", pin.name)
+        ]:
             warnings.warn("Unhandled I/O pin name(s):" + " ".join(unhandled))
+
         # Split IO port pins in spaced groups by port number (i.e. PB0...15 [space] PC0...15 ...)
-        right = split_groups(pins["port"], r"P.|.*")
+        port_pins = list(symbol.pins_of_type("port"))
+        for pin in port_pins:
+            symbol.pins.remove(pin)
 
-        # [[1,2,3],[],[],[4,5,6],[7,8,9],[]] ->  [1, 2, 3, None, 4, 5, 6, None, 7, 8, 9]
-        def spaced(groups) -> list:
-            return [
-                e
-                for group in groups
-                for alt in [group, [None]]
-                for e in alt
-                if group
-            ][:-1]  # fmt: skip
+        symbol.add_groups_balanced(split_pin_groups_by_name(port_pins, r"P.|.*"))
 
-        def spaced_len(lst) -> int:
-            return len(spaced(lst))
+        # VCAP pins should always be at the bottom of the symbol to make drawing the caps to ground easier.
+        symbol.assign_pins(left=["vcap"])
 
-        # Balance out pins on left and right sides
-        while spaced_len(left) < spaced_len(right[:-1]):
-            left.insert(-1, right.pop())  # insert before VCAP pin group
-
-        # Calculate height of the symbol
-        box_height = max(spaced_len(left), spaced_len(right)) * 100 + 300
-
-        # Calculate the width of the symbol
-        # Newstroke at font size 50 mil has characters around 50 mil width.
-        def name_width(pins) -> int:
-            return max(len(p.name) * 47 for p in pins if p) if pins else 0
-
-        spaced_left, spaced_right = spaced(left), spaced(right)
-        name_width_sides = name_width(spaced_left + spaced_right)
-
-        stacked_vss = {
-            key: list(group)
-            for key, group in groupby(pins["vss"], lambda pin: pin.name)
-        }
-        # this depends on dict being ordered
-        pins["vss"] = [group[0] for group in stacked_vss.values()]
-
-        spaced_top, spaced_bottom = pins["vdd"], pins["vss"]
-        top_width, bottom_width = len(spaced_top) * 100, len(spaced_bottom) * 100
-        pin_width_top_bottom = max(top_width, bottom_width)
-
-        box_width = (
-            math.ceil(
-                (name_width_sides + pin_width_top_bottom + name_width_sides + 100) / 200
+        if any(pin for pin in symbol.pins if pin.graphical_type != "nc"):
+            raise ValueError(
+                "Unhandled pin type(s):",
+                [(p.name, p.graphical_type, p.electrical_type) for p in symbol.pins],
             )
-            * 200
-        )
 
-        drawing = Drawing()
-        drawing.append(
-            DrawingRectangle(
-                Point(0, 0),
-                Point(box_width, box_height),
-                unit_idx=0,
-                fill=ElementFill.FILL_BACKGROUND,
-            )
-        )
-
-        for i, pin in enumerate(spaced_left, start=2):
-            if pin:
-                drawing.append(
-                    pin.draw(pin_length, "right", x=-pin_length, y=box_height - i * 100)
-                )
-
-        for i, pin in enumerate(spaced_right, start=2):
-            if pin:
-                drawing.append(
-                    pin.draw(
-                        pin_length,
-                        "left",
-                        x=box_width + pin_length,
-                        y=box_height - i * 100,
-                    )
-                )
-
-        last_top_x = 0
-        for i, pin in enumerate(spaced_top, start=1):
-            if pin:
-                # memorize position to later put component value here
-                last_top_x = ((box_width - top_width) // 100 // 2 + i) * 100
-                drawing.append(
-                    pin.draw(
-                        pin_length, "down", x=last_top_x, y=box_height + pin_length
-                    )
-                )
-
-        for i, pin in enumerate(spaced_bottom, start=1):
-            if pin:
-                x = ((box_width - bottom_width) // 100 // 2 + i) * 100
-                drawing.append(pin.draw(pin_length, "up", x=x, y=-pin_length))
-
-                if pin.graphical_type == "vss":
-                    for stacked in stacked_vss[pin.name][1:]:
-                        drawing.append(
-                            stacked.draw(
-                                pin_length, "up", x=x, y=-pin_length, visible=False
-                            )
-                        )
-
-        for i, pin in enumerate(pins["nc"]):
-            if pin:
-                # x=0 because of https://klc.kicad.org/symbol/s4/s4.6/
-                drawing.append(
-                    pin.draw(pin_length, "right", x=0, y=i * 100, visible=False)
-                )
-
-        # Center the symbol
-        cx, cy = (
-            -math.floor(box_width / 2 / 100) * 100,
-            -math.floor(box_height / 2 / 100) * 100,
-        )
-        drawing.translate(Point(cx, cy))
-
-        property = self.symbol.get_property("Reference")
-        property.set_pos_mil(cx, cy + box_height + 50, 0)
-        property.effects.h_justify = "left"
-
-        property = self.symbol.get_property("Value")
-        property.set_pos_mil(cx + last_top_x + 100, cy + box_height + 50, 0)
-        property.effects.h_justify = "left"
-
-        property = self.symbol.get_property("Footprint")
-        property.set_pos_mil(cx, cy, 0)
-        property.effects.h_justify = "right"
-        property.effects.is_hidden = True
-
-        drawing.appendToSymbol(self.symbol)
+        self.symbol = symbol.save(lib)
 
 
 @click.command()
