@@ -170,6 +170,7 @@ class ChipSymbol:
     pins_right: list = field(default_factory=list)
     pin_stacks: list = field(default_factory=list)
     num_units = 0
+    unit_names: dict = field(default_factory=dict)
 
     def save(self, lib):
         # Make the symbol
@@ -182,6 +183,7 @@ class ChipSymbol:
             self.keywords,
             self.description,
             self.footprint_filters,
+            unit_names=self.unit_names,
         )
         longest_pin_num = max(len(str(pin.num)) for pin in self.all_pins())
         pin_length = (
@@ -347,8 +349,9 @@ class ChipSymbol:
         drawing.appendToSymbol(symbol)
 
     @contextmanager
-    def unit(self):
+    def unit(self, unit_name=None):
         self.num_units += 1
+        self.unit_names[self.num_units] = unit_name
         yield self.num_units
 
     def all_pins(self):

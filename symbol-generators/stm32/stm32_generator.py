@@ -757,7 +757,7 @@ class Device:
             )
 
         # Classify pins
-        with symbol.unit() as misc_unit:
+        with symbol.unit("Auxiliary") as misc_unit:
             tqdm.tqdm.write(f"unit={misc_unit} misc")
             # leave power pins on top/bottom for later, we need to first take out IO power domain supplies.
             symbol.assign_pins_by_type(
@@ -767,13 +767,21 @@ class Device:
                 unit=misc_unit,
             )
 
-        for monoio_regex, power_domain in {
-            r"DSI.*|LVDS.*": r"VDD.*(DSI|LVDS).*",
-            r"(JTCK|JTDI|JTDO|JTMS|NJTRST)": None,
-            r"USB.*|OTG.*|UCPD.*|USBH.*|USB3.*|COMBOPHY.*|PCIE.*": r"VDD.*(USB|COMBOPHY|UCPD).*",
-            r"CSI.*": r"VDD_?CSI.*",
-            r"DDR_BA.*|DDR_A.*|DDR_DQM.*|DDR_DQS.*|DDR_DQ.*|DDR_.*": r"VDDQ_?DDR.*",
-        }.items():
+        for unit_name, monoio_regex, power_domain in [
+            ("DSI/LVDS", r"DSI.*|LVDS.*", r"VDD.*(DSI|LVDS).*"),
+            ("JTAG", r"(JTCK|JTDI|JTDO|JTMS|NJTRST)", None),
+            (
+                "USB/PCIE",
+                r"USB.*|OTG.*|UCPD.*|USBH.*|USB3.*|COMBOPHY.*|PCIE.*",
+                r"VDD.*(USB|COMBOPHY|UCPD).*",
+            ),
+            ("CSI", r"CSI.*", r"VDD_?CSI.*"),
+            (
+                "DDR",
+                r"DDR_BA.*|DDR_A.*|DDR_DQM.*|DDR_DQS.*|DDR_DQ.*|DDR_.*",
+                r"VDDQ_?DDR.*",
+            ),
+        ]:
 
             pins = list(symbol.pins_of_type("monoio", name_regex=monoio_regex))
             if not monoio_regex.startswith("("):
@@ -785,7 +793,7 @@ class Device:
                 power_pins = []
 
             if pins:
-                with symbol.unit() as unit:
+                with symbol.unit(unit_name) as unit:
                     tqdm.tqdm.write(f"{unit=} {monoio_regex}")
                     symbol.assign_pins(left=pins, top=power_pins, unit=unit)
 
@@ -811,7 +819,7 @@ class Device:
             ]
             power_domain_pins |= set(group_pins)
             power_domain_pins |= set(group_power_pins)
-            with symbol.unit() as unit:
+            with symbol.unit("PD: " + group["power_net"]) as unit:
                 tqdm.tqdm.write(
                     f'{unit=} power {group["power_net"]}: {[pin.name for pin in group_pins]}'
                 )
@@ -821,14 +829,17 @@ class Device:
         for group in split_pin_groups_by_name(port_pins, r"P.|.*"):
             remaining = [pin for pin in group if pin not in power_domain_pins]
             if remaining:
-                with symbol.unit() as unit:
+                gpio_name = "GPIO " + re.fullmatch(
+                    r"P([A-Z]*)[0-9]*", remaining[0].name
+                ).group(1)
+                with symbol.unit(gpio_name) as unit:
                     tqdm.tqdm.write(f"{unit=} port {[pin.name for pin in remaining]}")
                     symbol.assign_pins(left=remaining, unit=unit)
 
         for pin in port_pins:
             symbol.pins.remove(pin)
 
-        with symbol.unit() as unit:
+        with symbol.unit("Power") as unit:
             tqdm.tqdm.write(f"{unit=} vcap/vdd/vss/nc")
             # VCAP pins should always be at the bottom of the symbol to make drawing the caps to ground easier.
             symbol.assign_pins_by_type(
