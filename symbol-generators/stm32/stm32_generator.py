@@ -16,6 +16,7 @@ from itertools import groupby
 
 import click
 import tqdm
+import yaml
 from bs4 import BeautifulSoup
 
 common = os.path.abspath(
@@ -32,6 +33,10 @@ if common not in sys.path:
 
 import kicad_sym
 from chip_symbols import ChipPin, ChipSymbol, pinkey, split_pin_groups_by_name
+
+power_domain_data = []
+for yaml_fn in pathlib.Path(__file__).parent.glob("power_domains_*.yml"):
+    power_domain_data.extend(yaml.load(yaml_fn.read_bytes(), Loader=yaml.Loader))
 
 # Device which appear in the CubeMX chip database, but do not seem to be orderable, or which we do not want to include
 # for other reasons.
@@ -74,11 +79,13 @@ class STM32Pin(ChipPin):
         # and electrical type is saved in the symbol for KiCad's electrical rule check.
         type_lookup = {
             r"(Power|MonoIO)/VREF": "special_power/input",
-            r"Power/VCAP": "vcap/power_output",
-            r"Power/(VDD|VBAT|VLCD)": "vdd/power_input",
+            r"Power/VDDQ_?DDR": "vdd/power_output",
+            r"Power/VLCD": "vdd/power_output",
+            r".*/BYPASS_REG.*": "other/input",
+            r"Power/V[0-9]*CAP": "vcap/power_output",
+            r"Power/(VDD|VBAT).*": "vdd/power_input",
             r"Power/VSS": "vss/power_input",
             r"Power/VFB": "other/input",
-            r"Power/VLCD": "vdd/power_output",
             r"Power/REGOFF": "other/input",
             r"Power/RFU": "nc/nc",
             r"Power/PDR_ON": "other/input",
@@ -86,7 +93,7 @@ class STM32Pin(ChipPin):
             r"Power/IRROFF": "other/input",
             r"Power/NPOR": "other/input",
             r"I/O/PWR_CPU_ON": "other/output",
-            r"Power/": "special_power/power_input",
+            r"Power/": "power/power_input",
             r"(I/O|MonoIO)/(.*-)?OSC_(IN|OUT)": "clock/input",
             r"I/O/(OPAMP|AOP).*": "other/input",
             r"I/O": "port/bidir",
@@ -670,7 +677,7 @@ class Device:
                 )
                 self.pins.append(merged)
 
-    def create_symbol(self, lib, keywords, desc, datasheet):
+    def create_symbol_monolithic(self, lib, keywords, desc, datasheet):
         symbol = ChipSymbol(
             self.name, self.footprint, self.footprint_filters, desc, datasheet, keywords
         )
@@ -678,7 +685,9 @@ class Device:
         symbol.stack_pins_by_name("vss")
 
         # Classify pins
-        symbol.assign_pins(left=["reset", "boot", "special_power", "clock", "other"])
+        symbol.assign_pins_by_type(
+            left=["reset", "boot", "special_power", "clock", "other"]
+        )
         monoio = list(symbol.pins_of_type("monoio"))
         symbol.pins_left.extend(
             split_pin_groups_by_name(
@@ -690,10 +699,11 @@ class Device:
                     "DDR_DQS.*",
                     "DDR_DQ.*",
                     "DDR_.*",
-                    "DSI*",
+                    "DSI.*",
+                    "CSI.*",
+                    "LVDS.*",
                     "JTCK|JTDI|JTDO|JTMS|NJTRST",
-                    "USB.*|OTG.*",
-                    "PDR.*|BYPASS_REG.*",
+                    "USB.*|OTG.*|UCPD.*|USBH.*|USB3.*",
                     "ANA.*",
                 ],
             )
@@ -716,7 +726,116 @@ class Device:
         symbol.add_groups_balanced(split_pin_groups_by_name(port_pins, r"P.|.*"))
 
         # VCAP pins should always be at the bottom of the symbol to make drawing the caps to ground easier.
-        symbol.assign_pins(left=["vcap"])
+        symbol.assign_pins_by_type(left=["vcap"])
+
+        if any(pin for pin in symbol.pins if pin.graphical_type != "nc"):
+            raise ValueError(
+                "Unhandled pin type(s):",
+                [(p.name, p.graphical_type, p.electrical_type) for p in symbol.pins],
+            )
+
+        self.symbol = symbol.save(lib)
+
+    def create_symbol_split(self, lib, keywords, desc, datasheet):
+        tqdm.tqdm.write(
+            f"===================================== {self.name} ====================================="
+        )
+        symbol = ChipSymbol(
+            self.name, self.footprint, self.footprint_filters, desc, datasheet, keywords
+        )
+        symbol.pins += self.pins
+        symbol.stack_pins_by_name("vss")
+
+        pin_domain_groups = []
+        for dom in power_domain_data:
+            if any(re.fullmatch(expr, self.name) for expr in dom["matches"]):
+                pin_domain_groups = dom["domains"]
+                break
+        else:
+            tqdm.tqdm.write(
+                f"\033[91mNo I/O power mapping for device {self.name}.\033[0m"
+            )
+
+        # Classify pins
+        with symbol.unit() as misc_unit:
+            tqdm.tqdm.write(f"unit={misc_unit} misc")
+            # leave power pins on top/bottom for later, we need to first take out IO power domain supplies.
+            symbol.assign_pins_by_type(
+                left=["reset", "boot", "special_power", "clock", "other"],
+                top=[],
+                bottom=[],
+                unit=misc_unit,
+            )
+
+        for monoio_regex, power_domain in {
+            r"DSI.*|LVDS.*": r"VDD.*(DSI|LVDS).*",
+            r"(JTCK|JTDI|JTDO|JTMS|NJTRST)": None,
+            r"USB.*|OTG.*|UCPD.*|USBH.*|USB3.*|COMBOPHY.*|PCIE.*": r"VDD.*(USB|COMBOPHY|UCPD).*",
+            r"CSI.*": r"VDD_?CSI.*",
+            r"DDR_BA.*|DDR_A.*|DDR_DQM.*|DDR_DQS.*|DDR_DQ.*|DDR_.*": r"VDDQ_?DDR.*",
+        }.items():
+
+            pins = list(symbol.pins_of_type("monoio", name_regex=monoio_regex))
+            if not monoio_regex.startswith("("):
+                pins = split_pin_groups_by_name(pins, monoio_regex.split("|"))
+
+            if power_domain is not None:
+                power_pins = list(symbol.pins_of_type("vdd", name_regex=power_domain))
+            else:
+                power_pins = []
+
+            if pins:
+                with symbol.unit() as unit:
+                    tqdm.tqdm.write(f"{unit=} {monoio_regex}")
+                    symbol.assign_pins(left=pins, top=power_pins, unit=unit)
+
+        # put all other MonoIO pins (e.g. ANA0/1) into the misc unit
+        symbol.assign_pins_by_type(left=["monoio"], top=[], bottom=[], unit=misc_unit)
+
+        if unhandled := [
+            pin.name
+            for pin in symbol.pins_of_type("port")
+            if not re.match("P[A-Z][0-9]+", pin.name)
+        ]:
+            warnings.warn("Unhandled I/O pin name(s):" + " ".join(unhandled))
+
+        power_pins = list(symbol.pins_of_type("vdd"))
+        port_pins = list(symbol.pins_of_type("port"))
+        port_pin_dict = {pin.name: pin for pin in port_pins}
+        power_domain_pins = set()
+
+        for group in pin_domain_groups:
+            group_pins = [port_pin_dict[name] for name in group["pins"]]
+            group_power_pins = [
+                pin for pin in power_pins if pin.name == group["power_net"]
+            ]
+            power_domain_pins |= set(group_pins)
+            power_domain_pins |= set(group_power_pins)
+            with symbol.unit() as unit:
+                tqdm.tqdm.write(
+                    f'{unit=} power {group["power_net"]}: {[pin.name for pin in group_pins]}'
+                )
+                symbol.assign_pins(left=group_pins, top=group_power_pins, unit=unit)
+
+        # Split IO port pins in spaced groups by port number (i.e. PB0...15 [space] PC0...15 ...)
+        for group in split_pin_groups_by_name(port_pins, r"P.|.*"):
+            remaining = [pin for pin in group if pin not in power_domain_pins]
+            if remaining:
+                with symbol.unit() as unit:
+                    tqdm.tqdm.write(f"{unit=} port {[pin.name for pin in remaining]}")
+                    symbol.assign_pins(left=remaining, unit=unit)
+
+        for pin in port_pins:
+            symbol.pins.remove(pin)
+
+        with symbol.unit() as unit:
+            tqdm.tqdm.write(f"{unit=} vcap/vdd/vss/nc")
+            # VCAP pins should always be at the bottom of the symbol to make drawing the caps to ground easier.
+            symbol.assign_pins_by_type(
+                left=["vcap"], top=["vdd"], bottom=["vss"], unit=unit
+            )
+            for pin in symbol.pins_of_type("nc"):
+                pin.unit = unit
 
         if any(pin for pin in symbol.pins if pin.graphical_type != "nc"):
             raise ValueError(
@@ -760,6 +879,11 @@ class Device:
     help="Skip generating symbols for which no datasheet could be found",
 )
 @click.option(
+    "--split-symbols/--monolithic-symbols",
+    default=False,
+    help="Generate split symbols with one unit per couple of pins",
+)
+@click.option(
     "--url-cache",
     type=click.Path(file_okay=True, dir_okay=False, path_type=pathlib.Path),
     help="JSON cache file for datasheet URLs",
@@ -779,6 +903,7 @@ def cli(
     skip_without_datasheet,
     http_timeout,
     retry_datasheets,
+    split_symbols,
 ):
     soup = BeautifulSoup(
         (cubemx_mcu_db_dir / "families.xml").read_text(), features="xml"
@@ -975,7 +1100,14 @@ def cli(
                     f"\033[91mDatasheet for {refname} ({dev.name}) not found at {datasheet_base}\033[0m"
                 )
 
-        dev.create_symbol(lib, keywords=keywords, desc=desc, datasheet=datasheet)
+        if split_symbols:
+            dev.create_symbol_split(
+                lib, keywords=keywords, desc=desc, datasheet=datasheet
+            )
+        else:
+            dev.create_symbol_monolithic(
+                lib, keywords=keywords, desc=desc, datasheet=datasheet
+            )
 
         if len(variants) > 1:
             for desc, keywords, datasheet, flash, ram, refname, package in variants:

@@ -1,6 +1,7 @@
 import math
 import re
 from collections import defaultdict
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from itertools import chain, groupby
 
@@ -17,6 +18,7 @@ class ChipPin:
     altfuncs: list = field(default_factory=list)
     graphical_type: str = "other"
     electrical_type: str = "input"
+    unit: int = None
 
     def draw(
         self,
@@ -55,6 +57,7 @@ class ChipPin:
                 name=self.name,
                 altfuncs=self.altfuncs,
                 el_type=el_type,
+                unit_idx=self.unit,
             )
         )
 
@@ -129,6 +132,24 @@ def spaced_pins(groups):
             yield from pin_or_group
 
 
+def filter_unit(unit, pins):
+    for pin_or_group in pins:
+        if isinstance(pin_or_group, ChipPin):
+            if pin_or_group.unit == unit:
+                yield pin_or_group
+        else:
+            yield [pin for pin in pin_or_group if pin.unit == unit]
+
+
+def assign_unit(unit, pins):
+    for pin_or_group in pins:
+        if isinstance(pin_or_group, ChipPin):
+            pin_or_group.unit = unit
+        else:
+            for pin in pin_or_group:
+                pin.unit = unit
+
+
 @dataclass
 class ChipSymbol:
     """Draws a square chip symbol. You can give it pins for each of the four sides, and it will automatically layout
@@ -148,6 +169,7 @@ class ChipSymbol:
     pins_bottom: list = field(default_factory=list)
     pins_right: list = field(default_factory=list)
     pin_stacks: list = field(default_factory=list)
+    num_units = 0
 
     def save(self, lib):
         # Make the symbol
@@ -166,10 +188,27 @@ class ChipSymbol:
             100 if longest_pin_num < 3 else (150 if longest_pin_num == 3 else 200)
         )
 
+        no_unit_pins = list(filter_unit(None, self.all_pins()))
+        if no_unit_pins:
+            if self.num_units == 0:
+                assign_unit(1, no_unit_pins)
+            else:
+                warnings.warn(
+                    "Warning: Pins have no assigned unit: {[pin.name for pin in no_unit_pins]}"
+                )
+
+        for i in range(1, max(2, self.num_units + 1)):
+            self.save_unit(symbol, i, pin_length)
+
+        lib.symbols.append(symbol)
+        return symbol
+
+    def save_unit(self, symbol, unit, pin_length):
         # Calculate the width of the symbol
         # Newstroke at font size 50 mil has characters around 50 mil width.
+        approx_newstroke_text_width = lambda s: len(s) * 47  # returns mil
         name_width = lambda pins: (
-            max(len(p.name) * 47 for p in pins if p) if pins else 0
+            max(approx_newstroke_text_width(p.name) for p in pins if p) if pins else 0
         )  # NOQA
 
         pin_stack_tops = {stack[0]: stack[1:] for stack in self.pin_stacks}
@@ -179,15 +218,22 @@ class ChipSymbol:
             pin for pin in pins if not pin in pin_stack_bottoms
         ]
 
-        spaced_left = remove_stacked(spaced_pins(self.pins_left))
-        spaced_right = remove_stacked(spaced_pins(self.pins_right))
-        spaced_top = remove_stacked(spaced_pins(self.pins_top))
-        spaced_bottom = remove_stacked(spaced_pins(self.pins_bottom))
+        spaced_left = remove_stacked(spaced_pins(filter_unit(unit, self.pins_left)))
+        spaced_right = remove_stacked(spaced_pins(filter_unit(unit, self.pins_right)))
+        spaced_top = remove_stacked(spaced_pins(filter_unit(unit, self.pins_top)))
+        spaced_bottom = remove_stacked(spaced_pins(filter_unit(unit, self.pins_bottom)))
 
         name_width_sides = name_width(spaced_left + spaced_right)
 
         # Calculate height of the symbol
-        box_height = max(len(spaced_left), len(spaced_right)) * 100 + 300
+        top_bottom_label_height = (
+            name_width(spaced_top) + name_width(spaced_bottom) + 200
+        )
+        box_height = max(
+            top_bottom_label_height,
+            len(spaced_left) * 100 + 300,
+            len(spaced_right) * 100 + 300,
+        )
 
         top_width, bottom_width = len(spaced_top) * 100, len(spaced_bottom) * 100
         pin_width_top_bottom = max(top_width, bottom_width)
@@ -217,12 +263,11 @@ class ChipSymbol:
         else:
             off_y = 0
 
-        drawing = Drawing()
+        drawing = Drawing(unit=unit)
         drawing.append(
             DrawingRectangle(
                 Point(0, 0),
                 Point(box_width, box_height),
-                unit_idx=0,
                 fill=ElementFill.FILL_BACKGROUND,
             )
         )
@@ -275,11 +320,9 @@ class ChipSymbol:
                     stacks=pin_stack_tops.get(pin, []),
                 )
 
-        for i, pin in enumerate(self.pins_of_type("nc")):
+        for i, pin in enumerate(self.pins_of_type("nc", unit=unit)):
             # x=0 because of https://klc.kicad.org/symbol/s4/s4.6/
-            drawing.append(
-                pin.draw(drawing, pin_length, "right", x=0, y=i * 100, visible=False)
-            )
+            pin.draw(drawing, pin_length, "right", x=0, y=i * 100, visible=False)
 
         # Center the symbol
         cx, cy = (
@@ -302,8 +345,11 @@ class ChipSymbol:
         prop.effects.is_hidden = True
 
         drawing.appendToSymbol(symbol)
-        lib.symbols.append(symbol)
-        return symbol
+
+    @contextmanager
+    def unit(self):
+        self.num_units += 1
+        yield self.num_units
 
     def all_pins(self):
         for pin_or_group in chain(
@@ -319,25 +365,48 @@ class ChipSymbol:
         for key, group in groupby(sorted_pins, key=lambda pin: pin.name):
             self.pin_stacks.append(list(group))
 
-    def add_groups_balanced(self, groups):
+    def add_groups_balanced(self, groups, unit=None):
         groups = list(groups)
 
         for i in range(len(groups) + 1, 0, -1):
-            new_len_left = len(list(spaced_pins(self.pins_left + groups[i:])))
-            new_len_right = len(list(spaced_pins(self.pins_right + groups[:i])))
+            new_len_left = len(
+                list(spaced_pins(filter_unit(unit, self.pins_left) + groups[i:]))
+            )
+            new_len_right = len(
+                list(spaced_pins(filter_unit(unit, self.pins_right) + groups[:i]))
+            )
             if new_len_left > new_len_right:
                 self.pins_left.extend(groups[min(len(groups), i + 1) :])
                 self.pins_right.extend(groups[: min(len(groups), i + 1)])
                 return
 
-    def assign_pins(self, left=[], right=[], top=["vdd"], bottom=["vss"]):
+    def assign_pins(self, left=[], right=[], top=[], bottom=[], unit=None):
+        assign_unit(unit, chain(left, right, top, bottom))
+
+        self.pins_left.extend(left)
+        self.pins_right.extend(right)
+        self.pins_top.extend(top)
+        self.pins_bottom.extend(bottom)
+
+    def assign_pins_by_type(
+        self, left=[], right=[], top=["vdd"], bottom=["vss"], unit=None
+    ):
         pins = defaultdict(lambda: [])
-        for pin in self.pins:
-            pins[pin.graphical_type].append(pin)
+        for pin_or_group in self.pins:
+            if isinstance(pin_or_group, ChipPin):
+                pin_or_group = [pin_or_group]
+            for pin in pin_or_group:
+                if unit is None or pin.unit is None or pin.unit == unit:
+                    pins[pin.graphical_type].append(pin)
 
         pins = defaultdict(
             lambda: [], {k: sorted(v, key=pinkey) for k, v in pins.items()}
         )
+
+        if unit is not None:
+            for graphical_type in chain(left, right, top, bottom):
+                for pin in pins[graphical_type]:
+                    pin.unit = unit
 
         for graphical_type in left:
             self.pins_left.append(pins[graphical_type])
@@ -358,14 +427,22 @@ class ChipSymbol:
         # Put remaining pins back into self.pins
         self.pins = [pin for pins_of_type in pins.values() for pin in pins_of_type]
 
-    def pins_of_type(self, graphical_type, only_unassigned=True):
-        for pin in self.pins:
-            if pin.graphical_type == graphical_type:
-                yield pin
+    def pins_of_type(
+        self, graphical_type, name_regex=".*", only_unassigned=True, unit=None
+    ):
+        if only_unassigned:
+            pin_iter = self.pins
+        else:
+            pin_iter = chain(
+                self.pins,
+                self.pins_left,
+                self.pins_right,
+                self.pins_top,
+                self.pins_bottom,
+            )
 
-        if not only_unassigned:
-            for pin in chain(
-                self.pins_left, self.pins_right, self.pins_top, self.pins_bottom
-            ):
-                if pin.graphical_type == graphical_type:
-                    yield pin
+        for pin in pin_iter:
+            if pin.graphical_type == graphical_type:
+                if unit is None or pin.unit is None or pin.unit == unit:
+                    if re.fullmatch(name_regex, pin.name or ""):
+                        yield pin
