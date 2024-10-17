@@ -229,13 +229,14 @@ class ChipSymbol:
 
         # Calculate height of the symbol
         top_bottom_label_height = (
-            name_width(spaced_top) + name_width(spaced_bottom) + 200
+            max(name_width(spaced_top), name_width(spaced_bottom)) * 2 + 300
         )
         box_height = max(
             top_bottom_label_height,
             len(spaced_left) * 100 + 300,
             len(spaced_right) * 100 + 300,
         )
+        box_height = math.ceil(box_height / 100) * 100
 
         top_width, bottom_width = len(spaced_top) * 100, len(spaced_bottom) * 100
         pin_width_top_bottom = max(top_width, bottom_width)
@@ -259,11 +260,13 @@ class ChipSymbol:
                 * 200
             )
 
+        off_x, off_y = 0, 0
         if pin_length == 150:
             off_y = 50
             box_height -= 100
-        else:
-            off_y = 0
+
+            if box_width % 200 == 100:
+                off_x = -50
 
         drawing = Drawing(unit=unit)
         drawing.append(
@@ -297,7 +300,7 @@ class ChipSymbol:
                 )
 
         last_top_x = 0
-        for i, pin in enumerate(spaced_top, start=1):
+        for i, pin in enumerate(spaced_top, start=0):
             if pin:
                 # memorize position to later put component value here
                 last_top_x = ((box_width - top_width) // 100 // 2 + i) * 100
@@ -305,19 +308,19 @@ class ChipSymbol:
                     drawing,
                     pin_length,
                     "down",
-                    x=last_top_x,
+                    x=last_top_x - off_x,
                     y=box_height + pin_length,
                     stacks=pin_stack_tops.get(pin, []),
                 )
 
-        for i, pin in enumerate(spaced_bottom, start=1):
+        for i, pin in enumerate(spaced_bottom, start=0):
             if pin:
                 x = ((box_width - bottom_width) // 100 // 2 + i) * 100
                 pin.draw(
                     drawing,
                     pin_length,
                     "up",
-                    x=x,
+                    x=x - off_x,
                     y=-pin_length,
                     stacks=pin_stack_tops.get(pin, []),
                 )
@@ -334,16 +337,16 @@ class ChipSymbol:
         drawing.translate(Point(cx, cy))
 
         prop = symbol.get_property("Reference")
-        prop.set_pos_mil(cx, cy + box_height + 50, 0)
-        prop.effects.h_justify = "left"
+        prop.set_pos_mil(cx + box_width / 2, cy + box_height / 2 + 100, 0)
+        prop.effects.h_justify = "center"
 
         prop = symbol.get_property("Value")
-        prop.set_pos_mil(cx + last_top_x + 100, cy + box_height + 50, 0)
-        prop.effects.h_justify = "left"
+        prop.set_pos_mil(cx + box_width / 2, cy + box_height / 2, 0)
+        prop.effects.h_justify = "center"
 
         prop = symbol.get_property("Footprint")
-        prop.set_pos_mil(cx, cy, 0)
-        prop.effects.h_justify = "right"
+        prop.set_pos_mil(cx + box_width / 2, cy + box_height / 2 - 100, 0)
+        prop.effects.h_justify = "center"
         prop.effects.is_hidden = True
 
         drawing.appendToSymbol(symbol)
