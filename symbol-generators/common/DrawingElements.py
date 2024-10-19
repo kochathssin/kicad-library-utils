@@ -550,8 +550,8 @@ class Drawing:
             case DrawingPin():
                 self.pins.append(obj)
             case Drawing():
-                for obj in drawing.all_elements():
-                    self.append(obj)
+                for elem in obj.all_elements():
+                    self.append(elem)
             case _:
                 raise TypeError(
                     "trying to append an illegal type to Drawing. Maybe something is not"
