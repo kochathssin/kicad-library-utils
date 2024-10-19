@@ -376,10 +376,10 @@ class ChipSymbol:
 
         for i in range(len(groups) + 1, 0, -1):
             new_len_left = len(
-                list(spaced_pins(filter_unit(unit, self.pins_left) + groups[i:]))
+                list(spaced_pins(list(filter_unit(unit, self.pins_left)) + groups[i:]))
             )
             new_len_right = len(
-                list(spaced_pins(filter_unit(unit, self.pins_right) + groups[:i]))
+                list(spaced_pins(list(filter_unit(unit, self.pins_right)) + groups[:i]))
             )
             if new_len_left > new_len_right:
                 self.pins_left.extend(groups[min(len(groups), i + 1) :])
@@ -394,9 +394,7 @@ class ChipSymbol:
         self.pins_top.extend(top)
         self.pins_bottom.extend(bottom)
 
-    def assign_pins_by_type(
-        self, left=[], right=[], top=["vdd"], bottom=["vss"], unit=None
-    ):
+    def assign_pins_by_type(self, left=[], right=[], top=[], bottom=[], unit=None):
         pins = defaultdict(lambda: [])
         for pin_or_group in self.pins:
             if isinstance(pin_or_group, ChipPin):

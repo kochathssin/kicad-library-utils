@@ -79,14 +79,18 @@ class STM32Pin(ChipPin):
         # and electrical type is saved in the symbol for KiCad's electrical rule check.
         type_lookup = {
             r"(Power|MonoIO)/VREF": "special_power/input",
+            r"Power/VLX(SMPS|SD)": "special_power/passive",
+            r"Power/VR_PA": "vdd/power_output",
             r"Power/VDDQ_?DDR": "vdd/power_output",
             r"Power/VLCD": "vdd/power_output",
             r".*/BYPASS_REG.*": "other/input",
-            r"Power/V[0-9]*CAP": "vcap/power_output",
-            r"Power/(VDD|VBAT).*": "vdd/power_input",
+            r"Power/V[0-9]*(CAP)": "vcap/power_output",
+            r"Power/([AD]?VDD|VBAT).*": "vdd/power_input",
+            r"Power/V[0-9]+(PHYHS|SMPS)": "vdd/power_input",
             r"Power/VSS": "vss/power_input",
             r"Power/VFB": "other/input",
             r"Power/REGOFF": "other/input",
+            r"Power/RSTN": "other/input",
             r"Power/RFU": "nc/nc",
             r"Power/PDR_ON": "other/input",
             r"Power/PWR_(ON|LP)": "other/output",
@@ -677,9 +681,14 @@ class Device:
                 )
                 self.pins.append(merged)
 
-    def create_symbol_monolithic(self, lib, keywords, desc, datasheet):
+    def create_symbol_monolithic(self, lib, keywords, desc, datasheet, name_suffix):
         symbol = ChipSymbol(
-            self.name, self.footprint, self.footprint_filters, desc, datasheet, keywords
+            self.name + name_suffix,
+            self.footprint,
+            self.footprint_filters,
+            desc,
+            datasheet,
+            keywords,
         )
         symbol.pins += self.pins
         symbol.stack_pins_by_name("vss")
@@ -727,6 +736,7 @@ class Device:
 
         # VCAP pins should always be at the bottom of the symbol to make drawing the caps to ground easier.
         symbol.assign_pins_by_type(left=["vcap"])
+        symbol.assign_pins_by_type(top=["vdd"], bottom=["vss"])
 
         if any(pin for pin in symbol.pins if pin.graphical_type != "nc"):
             raise ValueError(
@@ -734,14 +744,19 @@ class Device:
                 [(p.name, p.graphical_type, p.electrical_type) for p in symbol.pins],
             )
 
-        self.symbol = symbol.save(lib)
+        return symbol.save(lib)
 
-    def create_symbol_split(self, lib, keywords, desc, datasheet):
+    def create_symbol_split(self, lib, keywords, desc, datasheet, name_suffix):
         tqdm.tqdm.write(
             f"===================================== {self.name} ====================================="
         )
         symbol = ChipSymbol(
-            self.name, self.footprint, self.footprint_filters, desc, datasheet, keywords
+            self.name + name_suffix,
+            self.footprint,
+            self.footprint_filters,
+            desc,
+            datasheet,
+            keywords,
         )
         symbol.pins += self.pins
         symbol.stack_pins_by_name("vss")
@@ -854,7 +869,7 @@ class Device:
                 [(p.name, p.graphical_type, p.electrical_type) for p in symbol.pins],
             )
 
-        self.symbol = symbol.save(lib)
+        return symbol.save(lib)
 
 
 @click.command()
@@ -895,6 +910,12 @@ class Device:
     help="Generate split symbols with one unit per couple of pins",
 )
 @click.option(
+    "--split-symbol-min-pins",
+    type=int,
+    default=None,
+    help="Generate split symbols for parts with more than this many pins, not counting stacked pins",
+)
+@click.option(
     "--url-cache",
     type=click.Path(file_okay=True, dir_okay=False, path_type=pathlib.Path),
     help="JSON cache file for datasheet URLs",
@@ -915,6 +936,7 @@ def cli(
     http_timeout,
     retry_datasheets,
     split_symbols,
+    split_symbol_min_pins,
 ):
     soup = BeautifulSoup(
         (cubemx_mcu_db_dir / "families.xml").read_text(), features="xml"
@@ -1112,42 +1134,61 @@ def cli(
                 )
 
         if split_symbols:
-            dev.create_symbol_split(
-                lib, keywords=keywords, desc=desc, datasheet=datasheet
+            symbol = dev.create_symbol_split(
+                lib, name_suffix="", keywords=keywords, desc=desc, datasheet=datasheet
             )
+            syms = [(symbol, "")]
         else:
-            dev.create_symbol_monolithic(
-                lib, keywords=keywords, desc=desc, datasheet=datasheet
+            name_suffix = "" if split_symbol_min_pins is None else "_mono"
+            symbol = dev.create_symbol_monolithic(
+                lib,
+                keywords=keywords,
+                desc=desc,
+                datasheet=datasheet,
+                name_suffix=name_suffix,
             )
+            syms = [(symbol, name_suffix)]
+
+            num_pins = sum(1 for pin in symbol.pins if not pin.is_hidden)
+            if split_symbol_min_pins is not None and num_pins >= split_symbol_min_pins:
+                symbol = dev.create_symbol_split(
+                    lib,
+                    keywords=keywords,
+                    desc=desc,
+                    datasheet=datasheet,
+                    name_suffix="_split",
+                )
+                syms.append((symbol, "_split"))
 
         if len(variants) > 1:
-            for desc, keywords, datasheet, flash, ram, refname, package in variants:
-                desc = desc.format(flash=flash, ram=ram, package=package)
+            for symbol, name_suffix in syms:
+                for desc, keywords, datasheet, flash, ram, refname, package in variants:
+                    desc = desc.format(flash=flash, ram=ram, package=package)
 
-                derived_symbol = kicad_sym.KicadSymbol.new(
-                    refname,
-                    lib.filename,
-                    "U",
-                    dev.footprint,
-                    datasheet,
-                    keywords,
-                    desc,
-                    dev.footprint_filters,
-                )
+                    derived_symbol = kicad_sym.KicadSymbol.new(
+                        refname + name_suffix,
+                        lib.filename,
+                        "U",
+                        dev.footprint,
+                        datasheet,
+                        keywords,
+                        desc,
+                        dev.footprint_filters,
+                    )
 
-                derived_symbol.extends = dev.name
+                    derived_symbol.extends = dev.name
 
-                def clone_formatting(dest, src, name):
-                    src, dest = src.get_property(name), dest.get_property(name)
-                    dest.posx = src.posx
-                    dest.posy = src.posy
-                    dest.effects = src.effects
+                    def clone_formatting(dest, src, name):
+                        src, dest = src.get_property(name), dest.get_property(name)
+                        dest.posx = src.posx
+                        dest.posy = src.posy
+                        dest.effects = src.effects
 
-                clone_formatting(derived_symbol, dev.symbol, "Reference")
-                clone_formatting(derived_symbol, dev.symbol, "Value")
-                clone_formatting(derived_symbol, dev.symbol, "Footprint")
+                    clone_formatting(derived_symbol, symbol, "Reference")
+                    clone_formatting(derived_symbol, symbol, "Value")
+                    clone_formatting(derived_symbol, symbol, "Footprint")
 
-                lib.symbols.append(derived_symbol)
+                    lib.symbols.append(derived_symbol)
 
     lib.write()
 
