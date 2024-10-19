@@ -679,14 +679,9 @@ class Device:
                 )
                 self.pins.append(merged)
 
-    def create_symbol_monolithic(self, lib, keywords, desc, datasheet, name_suffix):
+    def create_symbol_monolithic(self, lib, keywords, desc, datasheet):
         symbol = ChipSymbol(
-            self.name + name_suffix,
-            self.footprint,
-            self.footprint_filters,
-            desc,
-            datasheet,
-            keywords,
+            self.name, self.footprint, self.footprint_filters, desc, datasheet, keywords
         )
         symbol.pins += self.pins
         symbol.stack_pins_by_name("vss")
@@ -744,17 +739,12 @@ class Device:
 
         return symbol.save(lib)
 
-    def create_symbol_split(self, lib, keywords, desc, datasheet, name_suffix):
+    def create_symbol_split(self, lib, keywords, desc, datasheet):
         tqdm.tqdm.write(
             f"===================================== {self.name} ====================================="
         )
         symbol = ChipSymbol(
-            self.name + name_suffix,
-            self.footprint,
-            self.footprint_filters,
-            desc,
-            datasheet,
-            keywords,
+            self.name, self.footprint, self.footprint_filters, desc, datasheet, keywords
         )
         symbol.pins += self.pins
         symbol.stack_pins_by_name("vss")
@@ -1133,30 +1123,27 @@ def cli(
 
         if split_symbols:
             symbol = dev.create_symbol_split(
-                lib, name_suffix="", keywords=keywords, desc=desc, datasheet=datasheet
+                lib, keywords=keywords, desc=desc, datasheet=datasheet
             )
             syms = [(symbol, "")]
-        else:
-            name_suffix = "" if split_symbol_min_pins is None else "_mono"
-            symbol = dev.create_symbol_monolithic(
-                lib,
-                keywords=keywords,
-                desc=desc,
-                datasheet=datasheet,
-                name_suffix=name_suffix,
-            )
-            syms = [(symbol, name_suffix)]
 
+        else:
+            symbol = dev.create_symbol_monolithic(
+                lib, keywords=keywords, desc=desc, datasheet=datasheet
+            )
             num_pins = sum(1 for pin in symbol.pins if not pin.is_hidden)
+
             if split_symbol_min_pins is not None and num_pins >= split_symbol_min_pins:
-                symbol = dev.create_symbol_split(
-                    lib,
-                    keywords=keywords,
-                    desc=desc,
-                    datasheet=datasheet,
-                    name_suffix="_split",
+                symbol.name += "_mono"
+
+                symbol_split = dev.create_symbol_split(
+                    lib, keywords=keywords, desc=desc, datasheet=datasheet
                 )
-                syms.append((symbol, "_split"))
+                symbol_split.name += "_split"
+                syms = [(symbol, "_mono"), (symbol_split, "_split")]
+
+            else:
+                syms = [(symbol, "")]
 
         if len(variants) > 1:
             for symbol, name_suffix in syms:
@@ -1174,7 +1161,7 @@ def cli(
                         dev.footprint_filters,
                     )
 
-                    derived_symbol.extends = dev.name
+                    derived_symbol.extends = symbol.name
 
                     def clone_formatting(dest, src, name):
                         src, dest = src.get_property(name), dest.get_property(name)
