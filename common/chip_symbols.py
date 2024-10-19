@@ -1,5 +1,6 @@
 import math
 import re
+import warnings
 from collections import defaultdict
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -208,7 +209,7 @@ class ChipSymbol:
     def save_unit(self, symbol, unit, pin_length):
         # Calculate the width of the symbol
         # Newstroke at font size 50 mil has characters around 50 mil width.
-        approx_newstroke_text_width = lambda s: len(s) * 47  # returns mil
+        approx_newstroke_text_width = lambda s: len(s) * 47  # returns mil # NOQA
         name_width = lambda pins: (
             max(approx_newstroke_text_width(p.name) for p in pins if p) if pins else 0
         )  # NOQA
@@ -218,7 +219,7 @@ class ChipSymbol:
 
         remove_stacked = lambda pins: [
             pin for pin in pins if not pin in pin_stack_bottoms
-        ]
+        ]  # NOQA
 
         spaced_left = remove_stacked(spaced_pins(filter_unit(unit, self.pins_left)))
         spaced_right = remove_stacked(spaced_pins(filter_unit(unit, self.pins_right)))
