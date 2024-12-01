@@ -44,3 +44,38 @@ check_spelling:
   script:
     - apt-get -qq update && apt-get install --yes codespell
     - make spelling
+
+test_html_diff:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  image: kicad/kicad:8.0
+  before_script:
+    - sudo apt update -qq
+    - sudo apt install curl python3 python3-pip -qqy --no-install-recommends
+    - sudo ln -s /usr/bin/python3 /usr/bin/python
+    - python --version
+    - python -m pip install --break-system-packages --upgrade pip
+    - pip install --break-system-packages ./common ./html-diff
+        -r html-diff/requirements.txt -r html-diff/requirements-dev.txt
+  script:
+    - cd html-diff
+    - unset CI_MERGE_REQUEST_ID  # TODO Fix html_diff to get rid of this
+    - python -m pytest
+        --cov html_diff.html_diff
+        --cov print_fp_properties
+        --cov print_sym_properties
+        --cov render_fp
+        --cov render_sym
+        --cov svg_util
+        --cov-report term
+        --cov-report xml:../coverage.xml
+        .
+  coverage: '/TOTAL.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
+  # Note that this report isn't currently used because the paths aren't
+  # relative to the repo root (should be fixed by turning it into a proper
+  # package that is e.g. usable when installed in editable mode):
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml

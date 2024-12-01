@@ -498,7 +498,10 @@ class HTMLDiff:
                 reference_svg=js_str_list(screenshots_new_sorted)))
 
 
-if __name__ == '__main__':
+meta = {}
+
+
+def main(args: list[str] | None = None):
     parser = argparse.ArgumentParser(description='''html-diff.py generates a visual, HTML-formatted diff between two libraries. It outputs one file per library item into a folder named after the library with suffix ".diff". Included in the diff are:
 
                                      * An S-Expression diff
@@ -516,12 +519,12 @@ if __name__ == '__main__':
     parser.add_argument('-S', '--diff-svg-output-dir', type=Path,
                         help='Write the diff A/B files to the given directory instead of a temporary directory.')  # NOQA: E501
     parser.add_argument('-o', '--output', type=Path, help='Where to output the diff. Must be a directory for symbol/footprint library comparisons, and must be a file for individual symbol or footprint comparisons.')  # NOQA: E501
-    args = parser.parse_args()
+    args = parser.parse_args(args)
 
-    path, path_name = Path(args.path), None
+    path = Path(args.path)
     base, base_name = Path(args.base), None
 
-    meta = {}
+    meta.clear()
 
     if not (path.is_file() or path.is_dir()):
         print(f'Path "{path}" does not exist or is not a file.', file=sys.stderr)
@@ -610,3 +613,7 @@ if __name__ == '__main__':
         raise e
         print(e.args[0], file=sys.stderr)
         sys.exit(2)
+
+
+if __name__ == '__main__':
+    main()

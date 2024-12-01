@@ -51,3 +51,56 @@ options:
                         symbol/footprint library comparisons, and must be a
                         file for individual symbol or footprint comparisons.
 ```
+
+
+Tests
+-----
+
+To run the tests on your local machine, first create a Python virtualenv and
+activate it:
+
+```bash
+virtualenv -p python3 .venv
+. .venv/bin/activate
+```
+
+Next, install both `../common` and this directory as Python packages, plus the
+requirements from this directory's `requirements.txt` and
+`requirements-dev.txt`.
+E.g., with this directory as your current working directory:
+
+```bash
+pip install -r ../common . -r requirements.txt -r requirements-dev.txt
+```
+
+**!!! NOTE** that you will have to repeat the above step after you've made any
+changes to the Python and template files in this directory or in `../common`,
+otherwise you'll be testing their previously-installed versions.
+Naturally, this also goes for changes made *for you* by tools like Git, e.g.
+after pulling changes.
+
+Now you're ready to actually run the tests (note that your current working
+directory **must** be the one this file is in, otherwise some tests will fail):
+
+```bash
+pytest
+```
+
+You can optionally run them with coverage enabled, which is currently a bit
+unwieldy due to editable installs not working and many modules being installed
+at the top-level (directly under `site-packages`):
+
+```bash
+pytest \
+  --cov html_diff.html_diff \
+  --cov print_fp_properties \
+  --cov print_sym_properties \
+  --cov render_fp \
+  --cov render_sym \
+  --cov svg_util \
+  --cov-report term \
+  --cov-report html \
+  .
+```
+
+Open `htmlcov/index.html` in a browser to view the results.
