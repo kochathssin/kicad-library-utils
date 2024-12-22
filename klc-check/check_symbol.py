@@ -27,6 +27,7 @@ from rules_symbol import get_all_symbol_rules
 from rules_symbol.rule import KLCRule
 import junit
 
+import yaml
 
 class SymbolCheck:
     def __init__(
@@ -63,6 +64,17 @@ class SymbolCheck:
                     pass
                 else:
                     self.rules.append(rule.Rule)
+        
+        # Create exceptions Map
+        with open('symbol_exceptions.yaml', 'r') as exceptions_file:
+            self.symbol_exceptions_dict = yaml.safe_load(exceptions_file)
+            for LibSym in self.symbol_exceptions_dict:
+                symOptions = self.symbol_exceptions_dict[LibSym]
+                exceptions_dict = symOptions["exceptions"]
+                exceptions_list = []
+                for exceptions_name in exceptions_dict:
+                    exceptions_list.append(exceptions_name)
+                self.exceptions_map.update({LibSym: exceptions_list})
 
     def do_unittest(self, symbol) -> Tuple[int, int]:
         error_count = 0
