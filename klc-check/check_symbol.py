@@ -146,7 +146,9 @@ class SymbolCheck:
                     if self.exceptions:
                         ex = "exceptions"
                         mr_url = self.symbol_exceptions_dict[f"{symbol.libname}:{symbol.name}"][ex][rule.name]["MRurl"]
-                        self.printer.yellow(f"Exception {symbol.libname}:{symbol.name}, Rule: {rule.name} - {rule.url}, MR: {mr_url}", indentation=2)
+                        self.printer.yellow(f"Exception {symbol.libname}:{symbol.name}, 
+                                            Rule: {rule.name} - {rule.url}, 
+                                            MR: {mr_url}", indentation=2)
                         rule.printOutput(self.printer, self.verbosity)
                     continue
 
@@ -351,7 +353,7 @@ if __name__ == "__main__":
         "--exceptions",
         help=(
             "Enable exceptions output. -x shows brief information"
-        ), 
+        ),
         action="store_true"
     )
     parser.add_argument(
