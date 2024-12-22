@@ -65,7 +65,7 @@ class SymbolCheck:
                     pass
                 else:
                     self.rules.append(rule.Rule)
-        
+
         # Create exceptions Map
         with open('symbol_exceptions.yaml', 'r') as exceptions_file:
             self.symbol_exceptions_dict = yaml.safe_load(exceptions_file)
