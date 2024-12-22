@@ -137,14 +137,15 @@ class SymbolCheck:
                         )
                     )
                     first = False
-    
+
                 # Check for exeption and print if wanted
                 if (
-                    f"{symbol.libname}:{symbol.name}" in self.exceptions_map and 
-                    rule.name in self.exceptions_map[f"{symbol.libname}:{symbol.name}"] 
+                    f"{symbol.libname}:{symbol.name}" in self.exceptions_map and
+                    rule.name in self.exceptions_map[f"{symbol.libname}:{symbol.name}"]
                 ):
                     if self.exceptions:
-                        mr_url = str( self.symbol_exceptions_dict[f"{symbol.libname}:{symbol.name}"]["exceptions"][rule.name]["MRurl"] )
+                        ex = "exceptions"
+                        mr_url = self.symbol_exceptions_dict[f"{symbol.libname}:{symbol.name}"][ex][rule.name]["MRurl"]
                         self.printer.yellow(f"Exception {symbol.libname}:{symbol.name}, Rule: {rule.name} - {rule.url}, MR: {mr_url}", indentation=2)
                         rule.printOutput(self.printer, self.verbosity)
                     continue
