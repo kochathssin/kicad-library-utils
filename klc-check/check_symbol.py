@@ -25,8 +25,9 @@ from print_color import PrintColor
 from rulebase import Verbosity, logError
 from rules_symbol import get_all_symbol_rules
 from rules_symbol.rule import KLCRule
-
+import junit
 import yaml
+
 
 class SymbolCheck:
     def __init__(
@@ -63,7 +64,7 @@ class SymbolCheck:
                     pass
                 else:
                     self.rules.append(rule.Rule)
-        
+
         # Create exceptions Map
         with open('symbol_exceptions.yaml', 'r') as exceptions_file:
             self.symbol_exceptions_dict = yaml.safe_load(exceptions_file)
@@ -136,9 +137,12 @@ class SymbolCheck:
                         )
                     )
                     first = False
-                    
+    
                 # Check for exeption and print if wanted
-                if f"{symbol.libname}:{symbol.name}" in self.exceptions_map and rule.name in self.exceptions_map[f"{symbol.libname}:{symbol.name}"] :
+                if (
+                    f"{symbol.libname}:{symbol.name}" in self.exceptions_map and 
+                    rule.name in self.exceptions_map[f"{symbol.libname}:{symbol.name}"] 
+                ):
                     if self.exceptions:
                         mr_url = str( self.symbol_exceptions_dict[f"{symbol.libname}:{symbol.name}"]["exceptions"][rule.name]["MRurl"] )
                         self.printer.yellow(f"Exception {symbol.libname}:{symbol.name}, Rule: {rule.name} - {rule.url}, MR: {mr_url}", indentation=2)
