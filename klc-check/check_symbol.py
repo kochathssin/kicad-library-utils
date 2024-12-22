@@ -26,6 +26,7 @@ from rulebase import Verbosity, logError
 from rules_symbol import get_all_symbol_rules
 from rules_symbol.rule import KLCRule
 
+import yaml
 
 class SymbolCheck:
     def __init__(
@@ -33,6 +34,7 @@ class SymbolCheck:
         selected_rules: Optional[List[str]] = None,
         excluded_rules: Optional[List[str]] = None,
         verbosity: Verbosity = Verbosity.NONE,
+        exceptions: bool = False,
         footprints=None,
         use_color: bool = True,
         no_warnings: bool = False,
@@ -42,6 +44,7 @@ class SymbolCheck:
         self.footprints = footprints
         self.printer = PrintColor(use_color=use_color)
         self.verbosity: Verbosity = verbosity
+        self.exceptions: bool = exceptions
         self.metrics: List[str] = []
         self.no_warnings: bool = no_warnings
         self.log: bool = log
@@ -49,6 +52,7 @@ class SymbolCheck:
         self.error_count: int = 0
         self.warning_count: int = 0
         self.junit_cases = []
+        self.exceptions_map = {}
 
         # build a list of rules to work with
         self.rules: List[KLCRule] = []
@@ -59,6 +63,17 @@ class SymbolCheck:
                     pass
                 else:
                     self.rules.append(rule.Rule)
+        
+        # Create exceptions Map
+        with open('symbol_exceptions.yaml', 'r') as exceptions_file:
+            self.symbol_exceptions_dict = yaml.safe_load(exceptions_file)
+            for LibSym in self.symbol_exceptions_dict:
+                symOptions = self.symbol_exceptions_dict[LibSym]
+                exceptions_dict = symOptions["exceptions"]
+                exceptions_list = []
+                for exceptions_name in exceptions_dict:
+                    exceptions_list.append(exceptions_name)
+                self.exceptions_map.update({LibSym: exceptions_list})
 
     def do_unittest(self, symbol) -> Tuple[int, int]:
         error_count = 0
@@ -121,6 +136,14 @@ class SymbolCheck:
                         )
                     )
                     first = False
+                    
+                # Check for exeption and print if wanted
+                if f"{symbol.libname}:{symbol.name}" in self.exceptions_map and rule.name in self.exceptions_map[f"{symbol.libname}:{symbol.name}"] :
+                    if self.exceptions:
+                        mr_url = str( self.symbol_exceptions_dict[f"{symbol.libname}:{symbol.name}"]["exceptions"][rule.name]["MRurl"] )
+                        self.printer.yellow(f"Exception {symbol.libname}:{symbol.name}, Rule: {rule.name} - {rule.url}, MR: {mr_url}", indentation=2)
+                        rule.printOutput(self.printer, self.verbosity)
+                    continue
 
                 self.printer.yellow(
                     "Violating " + rule.name + " - " + rule.url, indentation=2
@@ -233,6 +256,7 @@ def worker(
     selected_rules,
     excluded_rules,
     verbosity: Verbosity,
+    exceptions,
     footprints,
     args,
     i=0,
@@ -242,6 +266,7 @@ def worker(
         selected_rules,
         excluded_rules,
         verbosity,
+        exceptions,
         footprints,
         not args.nocolor,
         no_warnings=args.nowarnings,
@@ -317,6 +342,14 @@ if __name__ == "__main__":
         action="count",
     )
     parser.add_argument(
+        "-x",
+        "--exceptions",
+        help=(
+            "Enable exceptions output. -x shows brief information"
+        ), 
+        action="store_true"
+    )
+    parser.add_argument(
         "-s",
         "--silent",
         help="skip output for symbols passing all checks",
@@ -369,6 +402,11 @@ if __name__ == "__main__":
         verbosity = Verbosity(args.verbose)
     KLCRule.verbosity = verbosity
 
+    # Set exceptions globally
+    exceptions = False
+    if args.exceptions:
+        exceptions = args.exceptions
+
     # check if a footprints dir was passed
     footprints = args.footprints
 
@@ -413,6 +451,7 @@ if __name__ == "__main__":
                 selected_rules,
                 excluded_rules,
                 verbosity,
+                exceptions,
                 footprints,
                 args,
                 i,
