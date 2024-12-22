@@ -5,10 +5,10 @@
       MRurl: "https://gitlab.com/kicad/libraries/kicad-symbols/-/merge_requests/4830"
     "40.2":
       notes: "This is a Test"
-      MRurl: "Here a Link to the MR from that this exeption came from"
+      MRurl: "Here a Link to the MR from that this exception came from"
     "S5.1":
       notes: "This is a Test"
-      MRurl: "Here a Link to the MR from that this exeption came from"
+      MRurl: "Here a Link to the MR from that this exception came from"
 
 "Oscillator:ACO-xxxMHz-A":
   exceptions:
@@ -17,4 +17,4 @@
       MRurl: "https://gitlab.com/kicad/libraries/kicad-symbols/-/merge_requests/4830"
     "40.2":
       notes: "This is a Test"
-      MRurl: "Here a Link to the MR from that this exeption came from"
+      MRurl: "Here a Link to the MR from that this exception came from"
