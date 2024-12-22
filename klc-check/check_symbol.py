@@ -138,7 +138,7 @@ class SymbolCheck:
                     )
                     first = False
 
-                # Check for exeption and print if wanted
+                # Check for exception and print if wanted
                 if (
                     f"{symbol.libname}:{symbol.name}" in self.exceptions_map and
                     rule.name in self.exceptions_map[f"{symbol.libname}:{symbol.name}"]
