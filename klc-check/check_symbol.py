@@ -65,17 +65,6 @@ class SymbolCheck:
                 else:
                     self.rules.append(rule.Rule)
 
-        # Create exceptions Map
-        with open('symbol_exceptions.yaml', 'r') as exceptions_file:
-            self.symbol_exceptions_dict = yaml.safe_load(exceptions_file)
-            for LibSym in self.symbol_exceptions_dict:
-                symOptions = self.symbol_exceptions_dict[LibSym]
-                exceptions_dict = symOptions["exceptions"]
-                exceptions_list = []
-                for exceptions_name in exceptions_dict:
-                    exceptions_list.append(exceptions_name)
-                self.exceptions_map.update({LibSym: exceptions_list})
-
     def do_unittest(self, symbol) -> Tuple[int, int]:
         error_count = 0
         m = re.match(r"(\w+)__(.+)__(.+)", symbol.name)
@@ -139,16 +128,14 @@ class SymbolCheck:
                     first = False
 
                 # Check for exception and print if wanted
-                if (
-                    f"{symbol.libname}:{symbol.name}" in self.exceptions_map and
-                    rule.name in self.exceptions_map[f"{symbol.libname}:{symbol.name}"]
-                ):
+
+                klc_exc = symbol.get_property(f"KLC_{rule.name}")
+                if klc_exc:
                     if self.exceptions:
-                        ex = "exceptions"
-                        mr_url = self.symbol_exceptions_dict[f"{symbol.libname}:{symbol.name}"][ex][rule.name]["MRurl"]
                         self.printer.yellow(f"Exception {symbol.libname}:{symbol.name}, " +
                                             f"Rule: {rule.name} - {rule.url}, " +
-                                            f"MR: {mr_url}", indentation=2)
+                                            f"Note: {str(klc_exc.value)}", 
+                                            indentation=2)
                         rule.printOutput(self.printer, self.verbosity)
                     continue
 
