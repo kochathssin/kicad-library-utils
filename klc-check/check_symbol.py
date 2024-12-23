@@ -26,7 +26,6 @@ from rulebase import Verbosity, logError
 from rules_symbol import get_all_symbol_rules
 from rules_symbol.rule import KLCRule
 import junit
-import yaml
 
 
 class SymbolCheck:
@@ -134,7 +133,7 @@ class SymbolCheck:
                     if self.exceptions:
                         self.printer.yellow(f"Exception {symbol.libname}:{symbol.name}, " +
                                             f"Rule: {rule.name} - {rule.url}, " +
-                                            f"Note: {str(klc_exc.value)}", 
+                                            f"Note: {str(klc_exc.value)}",
                                             indentation=2)
                         rule.printOutput(self.printer, self.verbosity)
                     continue
