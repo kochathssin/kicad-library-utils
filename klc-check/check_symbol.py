@@ -26,7 +26,6 @@ from rulebase import Verbosity, logError, Severity
 from rules_symbol import get_all_symbol_rules
 from rules_symbol.rule import KLCRule
 import junit
-import yaml
 
 
 class SymbolCheck:
