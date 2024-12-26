@@ -7,7 +7,6 @@ import math
 import re
 import sys
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import geometry
@@ -878,8 +877,6 @@ class Property(KicadSymbolBase):
 @dataclass
 class KicadSymbol(KicadSymbolBase):
     name: str
-    libname: str
-    filename: str = field(compare=False)
     properties: List[Property] = field(default_factory=list)
     pins: List[Pin] = field(default_factory=list)
     rectangles: List[Rectangle] = field(default_factory=list)
@@ -897,11 +894,6 @@ class KicadSymbol(KicadSymbolBase):
     extends: Optional[str] = None
     unit_count: int = 0
     demorgan_count: int = 0
-
-    def __post_init__(self):
-        if self.filename == "":
-            raise ValueError("Filename can not be empty")
-        self.libname = Path(self.filename).stem
 
     def get_sexpr(self) -> List[str]:
         # add header
@@ -1040,7 +1032,6 @@ class KicadSymbol(KicadSymbolBase):
     def new(
         cls,
         name: str,
-        libname: str,
         reference: str = "U",
         footprint: str = "",
         datasheet: str = "",
@@ -1048,7 +1039,7 @@ class KicadSymbol(KicadSymbolBase):
         description: str = "",
         fp_filters: str = "",
     ):
-        sym = cls(name, libname, libname + ".kicad_sym")
+        sym = cls(name)
         sym.add_default_properties()
         sym.get_property("Reference").value = reference
         sym.get_property("Footprint").value = footprint
@@ -1211,7 +1202,7 @@ class KicadLibrary(KicadSymbolBase):
             partname = str(item.pop(0).split(":")[-1])
 
             # we found a new part, extract the symbol name
-            symbol = KicadSymbol(partname, libname=filename, filename=filename)
+            symbol = KicadSymbol(partname)
 
             # build a dict of symbolname -> symbol
             if partname in symbol_names:
