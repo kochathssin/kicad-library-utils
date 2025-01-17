@@ -756,7 +756,7 @@ class HTMLDiff:
             svgs_old = [
                 str(x)
                 for x in render_sym.render_sym(
-                    old_sym, default_style=False
+                    old_sym, symlib_diff_info.old_lib, default_style=False
                 )
             ]
         else:
@@ -764,7 +764,7 @@ class HTMLDiff:
         svgs_new = [
             str(x)
             for x in render_sym.render_sym(
-                new_sym, default_style=False
+                new_sym, symlib_diff_info.new_lib, default_style=False
             )
         ]
 
