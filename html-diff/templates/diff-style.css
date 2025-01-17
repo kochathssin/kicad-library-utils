@@ -79,6 +79,10 @@ body {
     color: #aa6a44;
 }
 
+.index .deleted {
+    color: #c42418;
+}
+
 .index {
     display: flex;
     flex-direction: column;

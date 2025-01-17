@@ -472,10 +472,12 @@ class HTMLDiff:
         prefetch = None
         prefetch_next = False
 
-        for filename, created, changed in diff_index:
+        for filename, created, changed, deleted in diff_index:
             classes = []
             if created:
                 classes.append('created')
+            elif deleted:
+                classes.append('deleted')
             elif changed:
                 classes.append('changed')
             else:
@@ -579,7 +581,7 @@ class HTMLDiff:
             if self.changes_only and not changed:
                 continue
 
-            self.diff_index.append((diff_name(new_file), created, changed))
+            self.diff_index.append((diff_name(new_file), created, changed, False))
             files.append(new_file)
 
         # Render reference SVGs all at once
@@ -697,9 +699,26 @@ class HTMLDiff:
 
         self.diff_index = []
         files: list[HTMLDiff.SymbolDiffInfo] = []
-        for name, (start, end) in sorted(index_new.items()):
+
+        to_diff = []
+
+        # Add all the new items
+        for name, (start, end) in index_new.items():
             if not fnmatch.fnmatch(name, self.name_glob):
                 continue
+            to_diff.append((name, (start, end)))
+
+        # Add any deleted items
+        for name, (start, end) in index_old.items():
+            if not fnmatch.fnmatch(name, self.name_glob):
+                continue
+            if name not in index_new:
+                to_diff.append((name, (0, 0)))
+
+        # Sort in name order
+        to_diff.sort(key=lambda x: x[0])
+
+        for name, (start, end) in to_diff:
 
             old_name = self.name_map.get(name, name)
             old_start, old_end = index_old.get(old_name, (0, 0))
@@ -707,11 +726,13 @@ class HTMLDiff:
             created = (old_start, old_end) == (0, 0)
             changed = old_lines[old_start:old_end] != new_lines[start:end]
 
+            deleted = (start, end) == (0, 0)
+
             if self.changes_only and not changed:
                 continue
 
             out_file = self.output / f'{name}.html'
-            self.diff_index.append((out_file, created, changed))
+            self.diff_index.append((out_file, created, changed, deleted))
 
             files.append(
                 self.SymbolDiffInfo(
@@ -773,6 +794,9 @@ class HTMLDiff:
 
         screenshots_content = [f.read_text() for f in unit_files]
 
+        svgs_old = []
+        svgs_new = []
+
         if symbol_old_lines:
             svgs_old = [
                 str(x)
@@ -780,14 +804,14 @@ class HTMLDiff:
                     old_sym, symlib_diff_info.old_lib, default_style=False
                 )
             ]
-        else:
-            svgs_old = []
-        svgs_new = [
-            str(x)
-            for x in render_sym.render_sym(
-                new_sym, symlib_diff_info.new_lib, default_style=False
-            )
-        ]
+
+        if symbol_new_lines:
+            svgs_new = [
+                str(x)
+                for x in render_sym.render_sym(
+                    new_sym, symlib_diff_info.new_lib, default_style=False
+                )
+            ]
 
         sexpr_diff = wsdiff.html_diff_block(
             "\n".join(symbol_old_lines),
