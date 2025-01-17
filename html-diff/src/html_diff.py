@@ -467,19 +467,39 @@ class HTMLDiff:
 
     @staticmethod
     def format_index(diff_index, part_name: str):
+
+        index = ""
+        prefetch = None
+        prefetch_next = False
+
         for filename, created, changed in diff_index:
+            classes = []
             if created:
-                css_class = 'created'
+                classes.append('created')
             elif changed:
-                css_class = 'changed'
+                classes.append('changed')
             else:
-                css_class = 'unchanged'
-            self_class = ' index-self' if filename.stem == part_name else ''
-            yield f'<div class="{css_class}{self_class}"><a href="{filename.name}">{filename.stem}</a></div>'  # NOQA: E501
+                classes.append('unchanged')
+
+            if prefetch_next:
+                prefetch = filename.name
+                prefetch_next = False
+
+            if filename.stem == part_name:
+                classes.append('index-self')
+                prefetch_next = True
+
+            link = f'<a href="{filename.name}">{filename.stem}</a>'
+            index += f'  <div class="{" ".join(classes)}">{link}</div>\n'
+
+        return index, prefetch
 
     def _format_html_diff(self, part_name: str, lib_name: str,
                           next_diff: str, prev_diff: str,
                           enable_layers, hide_text_in_diff, **kwargs):
+
+        index, prefetch = self.format_index(self.diff_index, part_name)
+
         return j2env.get_template('diff.html').render(
             page_title = f'diff: {part_name} in {lib_name}',
             part_name = part_name,
@@ -492,7 +512,8 @@ class HTMLDiff:
 
             prev_button = button('<', prev_diff, _id='nav-bt-prev'),
             next_button = button('>', next_diff, _id='nav-bt-next'),
-            diff_index = '\n'.join(self.format_index(self.diff_index, part_name)),
+            diff_index = index,
+            prefetch_url = prefetch,
 
             pipeline_button = button_if('Pipeline', os.environ.get('CI_PIPELINE_URL')),
             old_file_button = button_if('Old File', self.old_url),
