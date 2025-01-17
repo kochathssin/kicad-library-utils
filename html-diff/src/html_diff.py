@@ -775,7 +775,7 @@ class HTMLDiff:
             lexer=SexprLexer(),
         )
 
-        prop_table = print_sym_properties.format_properties(new_sym)
+        prop_table = print_sym_properties.format_properties(old_sym, new_sym)
 
         sym_diff_info.out_file.write_text(
             self._format_html_diff(
