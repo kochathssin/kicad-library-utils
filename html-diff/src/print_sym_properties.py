@@ -11,16 +11,10 @@ except ImportError:
     if (common := Path(__file__).parent.parent.with_name('common').absolute()) not in sys.path:
         sys.path.insert(0, str(common))
 
-from kicad_sym import KicadLibrary
+from kicad_sym import KicadSymbol
 
 
-def format_properties(lib_data, symbol_name):
-    lib = KicadLibrary.from_file('<script>', data=lib_data)
-    for sym in lib.symbols:
-        if sym.name == symbol_name:
-            break
-    else:
-        raise KeyError(f'Cannot find symbol {symbol_name} in library')
+def format_properties(sym: KicadSymbol):
 
     out = '<table>\n'
     out += '  <tr><th>Name</th><th>Value</th></tr>\n'

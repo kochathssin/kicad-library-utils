@@ -1316,6 +1316,15 @@ class KicadLibrary(KicadSymbolBase):
 
         return library
 
+    def get_symbol(self, name: str) -> Optional[KicadSymbol]:
+        """
+        Get the symbol with the given name in the library, or None if not found.
+        """
+        for symbol in self.symbols:
+            if symbol.name == name:
+                return symbol
+        return None
+
 
 if __name__ == "__main__":
     if len(sys.argv) >= 2:

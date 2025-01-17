@@ -625,9 +625,11 @@ class HTMLDiff:
         old_lines: list[str]
         new_lines: list[str]
 
+        new_lib_stem: str
+
         # Name of the new/current symbol library
-        old_libfile: Path
-        new_libfile: Path
+        old_lib: kicad_sym.KicadLibrary
+        new_lib: kicad_sym.KicadLibrary
 
     @dataclass
     class SymbolDiffInfo():
@@ -650,21 +652,26 @@ class HTMLDiff:
         old_start_line: int
         old_end_line: int
 
-    def symlib_diff(self, old_symlib: Path, new_symlib: Path):
+    def symlib_diff(self, old_symlib_path: Path, new_symlib_path: Path):
         if self.output is None:
-            self.output = new_symlib.with_suffix('.diff')
+            self.output = new_symlib_path.with_suffix('.diff')
         self.output.mkdir(exist_ok=True)
 
-        index_old = dict(build_symlib_index(old_symlib))
-        index_new = dict(build_symlib_index(new_symlib))
-        old_lines = old_symlib.read_text().splitlines() if old_symlib.is_file() else []
-        new_lines = new_symlib.read_text().splitlines()
+        old_lib = kicad_sym.KicadLibrary.from_file(filename=old_symlib_path)
+        new_lib = kicad_sym.KicadLibrary.from_file(filename=new_symlib_path)
+
+        # Get the raw s-expr lines of the symbol libraries for code-level diffs
+        index_old = dict(build_symlib_index(old_symlib_path))
+        index_new = dict(build_symlib_index(new_symlib_path))
+        old_lines = old_symlib_path.read_text().splitlines() if old_symlib_path.is_file() else []
+        new_lines = new_symlib_path.read_text().splitlines()
 
         symlib_diff_info = self.SymLibDiffInfo(
-            old_libfile=old_symlib,
-            new_libfile=new_symlib,
+            old_lib=old_lib,
+            new_lib=new_lib,
             old_lines=old_lines,
-            new_lines=new_lines
+            new_lines=new_lines,
+            new_lib_stem=new_symlib_path.stem,
         )
 
         self.diff_index = []
@@ -699,7 +706,7 @@ class HTMLDiff:
 
         # Render reference SVGs all at once
         batch_renderer = BatchRenderSymbols(
-            new_symlib, self.screenshot_dir / new_symlib.name
+            new_symlib_path, self.screenshot_dir / new_symlib_path.name
         )
         for sym_diff_info in files:
             batch_renderer.add_stem(sym_diff_info.new_name)
@@ -740,8 +747,8 @@ class HTMLDiff:
         ]
 
         # Construct a temporary symbol library that contains only the new/old symbol
-        old_sym = temporary_symbol_library(symbol_old_lines)
-        new_sym = temporary_symbol_library(symbol_new_lines)
+        old_sym = symlib_diff_info.old_lib.get_symbol(sym_diff_info.old_name)
+        new_sym = symlib_diff_info.new_lib.get_symbol(sym_diff_info.new_name)
 
         screenshots_content = [f.read_text() for f in unit_files]
 
@@ -749,7 +756,7 @@ class HTMLDiff:
             svgs_old = [
                 str(x)
                 for x in render_sym.render_sym(
-                    old_sym, sym_diff_info.old_name, default_style=False
+                    old_sym, default_style=False
                 )
             ]
         else:
@@ -757,17 +764,22 @@ class HTMLDiff:
         svgs_new = [
             str(x)
             for x in render_sym.render_sym(
-                new_sym, sym_diff_info.new_name, default_style=False
+                new_sym, default_style=False
             )
         ]
 
-        sexpr_diff = wsdiff.html_diff_block(old_sym, new_sym, filename='', lexer=SexprLexer())
+        sexpr_diff = wsdiff.html_diff_block(
+            "\n".join(symbol_old_lines),
+            "\n".join(symbol_new_lines),
+            filename="",
+            lexer=SexprLexer(),
+        )
 
-        prop_table = print_sym_properties.format_properties(new_sym, sym_diff_info.new_name)
+        prop_table = print_sym_properties.format_properties(new_sym)
 
         sym_diff_info.out_file.write_text(
             self._format_html_diff(
-                lib_name=symlib_diff_info.new_libfile.stem,
+                lib_name=symlib_diff_info.new_lib_stem,
                 part_name=sym_diff_info.new_name,
                 next_diff=next_file,
                 prev_diff=prev_file,

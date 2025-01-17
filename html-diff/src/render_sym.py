@@ -210,16 +210,7 @@ def _render_sym_internal(sym, unit=1):
                     yield bbox, tag
 
 
-def render_sym(data, name, default_style=True):
-    if not data:
-        return
-
-    lib = kicad_sym.KicadLibrary.from_file('<command line>', data=data)
-    for sym in lib.symbols:
-        if sym.name == name:
-            break
-    else:
-        raise KeyError(f'Symbol "{name}" not found in library.')
+def render_sym(sym: kicad_sym.KicadSymbol, default_style=True):
 
     for unit in range(1, sym.unit_count+1):
         tags, bboxes = [], []
