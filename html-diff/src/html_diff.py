@@ -840,7 +840,10 @@ class HTMLDiff:
         )
 
 
-if __name__ == '__main__':
+meta = {}
+
+
+def main(args: list[str] | None = None):
     parser = argparse.ArgumentParser(description='''html-diff.py generates a visual, HTML-formatted diff between two libraries. It outputs one file per library item into a folder named after the library with suffix ".diff". Included in the diff are:
 
                                      * An S-Expression diff
@@ -863,12 +866,12 @@ if __name__ == '__main__':
     parser.add_argument('-v', '--verbose', action='count', default=0,
                         help='Increase verbosity. Can be given multiple times.')
     parser.add_argument('-o', '--output', type=Path, help='Where to output the diff. Must be a directory for symbol/footprint library comparisons, and must be a file for individual symbol or footprint comparisons.')  # NOQA: E501
-    args = parser.parse_args()
+    args = parser.parse_args(args)
 
-    path, path_name = Path(args.path), None
+    path = Path(args.path)
     base, base_name = Path(args.base), None
 
-    meta = {}
+    meta.clear()
 
     if args.verbose == 1:
         logging.basicConfig(level=logging.INFO)
@@ -973,3 +976,7 @@ if __name__ == '__main__':
         raise e
         print(e.args[0], file=sys.stderr)
         sys.exit(2)
+
+
+if __name__ == '__main__':
+    main()
