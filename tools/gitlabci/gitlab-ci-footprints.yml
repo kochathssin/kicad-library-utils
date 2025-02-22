@@ -87,7 +87,7 @@ screenshot:
       - screenshots/
 
 model:
-  image: kicad/kicad:nightly-202404
+  image: kicad/kicad:9.0
   stage: model
   allow_failure: true
   when: manual
