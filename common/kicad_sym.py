@@ -1327,6 +1327,7 @@ class KicadLibrary(KicadSymbolBase):
         if not Path(filename).is_file():
             dir_path = os.path.dirname(os.path.realpath(__file__))
             filename = dir_path + "/empty.kicad_sym"
+            print(f'NEW LIBRARY, using {dir_path}/empty.kicad_sym as diff base')
 
         library = KicadLibrary(filename)
 
