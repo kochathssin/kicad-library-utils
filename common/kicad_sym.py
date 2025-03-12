@@ -7,6 +7,7 @@ import math
 import os
 import re
 import sys
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -1326,7 +1327,7 @@ class KicadLibrary(KicadSymbolBase):
         # Check if library exists and set the empty library if not
         if not Path(filename).is_file():
             dir_path = os.path.dirname(os.path.realpath(__file__))
-            print(f"NO FILE FOUND, using {dir_path}/empty.kicad_sym")
+            warnings.warn(f"NO FILE FOUND, using {dir_path}/empty.kicad_sym")
             filename = dir_path + "/empty.kicad_sym"
 
         library = KicadLibrary(filename)
