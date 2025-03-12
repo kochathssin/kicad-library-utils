@@ -1325,9 +1325,9 @@ class KicadLibrary(KicadSymbolBase):
 
         # Check if library exists and set the empty library if not
         if not Path(filename).is_file():
+            print(f'NO FILE FOUND, using {dir_path}/empty.kicad_sym')
             dir_path = os.path.dirname(os.path.realpath(__file__))
             filename = dir_path + "/empty.kicad_sym"
-            print(f'NO FILE FOUND, using {dir_path}/empty.kicad_sym')
 
         library = KicadLibrary(filename)
 
