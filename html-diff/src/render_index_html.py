@@ -80,7 +80,11 @@ def generate_index_html(directory, prefix):
     sub_dirs.sort()
 
     if len(sub_dirs) == 0:
-        return "<html><h1>No diff sub-directories found</h1></html>"
+        return """<html>
+    <h1>No diff sub-directories found</h1>
+    <p>This probably means that this change did not produce any changes to the output files.</p>
+<html>
+"""
     if len(sub_dirs) == 1:
         # If there is only one sub-directory
         sub_dir = sub_dirs[0]
@@ -109,7 +113,7 @@ def generate_index_html(directory, prefix):
             if html_files:
                 path = f"{prefix}{sub_dir}/{html_files[0].name}"
                 buttons_html += f"""
-                <a class="library-button" href=\'{path}\'">{sub_dir}</a><br>
+                <a class="library-button" href=\'{path}\'" target="_blank">{sub_dir}</a><br>
                 """
             else:
                 buttons_html += f'<a class="library-button disabled">{sub_dir} (No HTML files)</a><br>'
