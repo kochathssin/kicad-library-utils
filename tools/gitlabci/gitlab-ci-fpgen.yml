@@ -171,7 +171,9 @@ make-fp-mr:
     - git config --global user.email "kicad-mr-bot@example.com"
     - git config --global user.name "KiCad MR bot"
     - git add \*.kicad_mod
-    - git commit -a -m "Output of merge request ${CI_MERGE_REQUEST_PROJECT_URL}/-/merge_requests/${CI_MERGE_REQUEST_IID} ${CI_MERGE_REQUEST_TITLE}"
+    - git commit --all
+        --message "${CI_MERGE_REQUEST_TITLE}"
+        --message "Output of merge request ${CI_MERGE_REQUEST_PROJECT_URL}/-/merge_requests/${CI_MERGE_REQUEST_IID}"
     - git push -uf "https://gitlab-ci-token:${MR_TOKEN}@gitlab.com/kicad/libraries/librarians/kicad-footprints-fork.git" "$branchname"
     - export MR_DESCRIPTION="Output of merge request ${CI_MERGE_REQUEST_PROJECT_URL}/-/merge_requests/${CI_MERGE_REQUEST_IID} ${CI_MERGE_REQUEST_TITLE}"
     - export MR_TITLE="Generator MR ${CI_MERGE_REQUEST_IID} ${CI_MERGE_REQUEST_TITLE}"
