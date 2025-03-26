@@ -91,7 +91,7 @@ def define_arc(p1, p2, p3):
     large_arc = dc * d2 >= 0
 
     # Location of point 2 relative to that line determins CW/CCW direction
-    sweep = d2 < 0
+    sweep = d2 > 0
 
     return (cx, cy), r, collinear, large_arc, sweep, False
 
