@@ -1043,7 +1043,7 @@ def cli(
     ):
         xml = cubemx_mcu_db_dir / f"{filename}.xml"
 
-        for v_i in range(len(variants)-1,-1,-1):
+        for v_i in range(len(variants)-1, -1, -1):
             _desc, _keywords, _datasheet, _flash, _ram, refname, _package = variants[v_i]
             print("-", refname)
 
