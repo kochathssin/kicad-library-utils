@@ -5,6 +5,7 @@ import os
 import dictdiffer
 import yaml
 
+
 def compare_yamls(file1: str, file2: str):
     with open(file1, "r") as rdr:
         data1_dict = yaml.load(rdr.read(), Loader=yaml.FullLoader)
@@ -33,21 +34,22 @@ def compare_yamls(file1: str, file2: str):
         return additions, changes, deletions
     else:
         return None
-        
-if __name__=="__main__":
+
+
+if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="Compare semantic equality of two yaml files."
     )
     parser.add_argument("file_paths", type=str, nargs=2, help="paths to yamls")
     args = parser.parse_args()
-    missing_file=False
+    missing_file = False
     for i in args.file_paths:
         if not os.path.exists(i):
             print(f"{i} does not exist")
             missing_file = True
     if missing_file:
         exit(-1)
-        
+
     diff = compare_yamls(args.file_paths[0], args.file_paths[1])
     if diff is not None:
         additions, changes, deletions = diff
