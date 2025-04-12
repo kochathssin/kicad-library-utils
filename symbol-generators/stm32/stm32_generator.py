@@ -1047,7 +1047,6 @@ def cli(
             _desc, _keywords, _datasheet, _flash, _ram, refname, _package = variants[
                 v_i
             ]
-            print("-", refname)
 
             if any(fnmatch.fnmatch(refname, pattern) for pattern in ignore_devices):
                 tqdm.tqdm.write(f"Skipping device from ignore list {refname}.")
