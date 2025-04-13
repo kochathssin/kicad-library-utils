@@ -37,7 +37,7 @@ def emit_changed_generator_invocations(prev_hash: str, cur_hash: str):
                     added, changed, deleted = diff
                     for part in added.union(changed):
                         invocations.append(f"./generator.py -l {genname} -p {part} -v")
-                        return invocations
+        return invocations
 
 
 if __name__ == "__main__":
