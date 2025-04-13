@@ -49,7 +49,7 @@ if __name__ == "__main__":
     )
     parser.add_argument("--cur", "-c", type=str, help="new commit hash", default="HEAD")
     parser.add_argument(
-        "--output", "-o", type=str, help="output directory for 3d models"
+        "--output", "-o", type=str, help="output directory for 3d models", required=True
     )
     parser.add_argument(
         "--isolated", "-i", action="store_true", help="run in isolated shell"
