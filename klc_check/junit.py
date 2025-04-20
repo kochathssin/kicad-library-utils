@@ -2,16 +2,8 @@ import os
 import sys
 from typing import List
 from xml.etree import ElementTree as ET
-
-# Path to common directory
-common = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), os.path.pardir, "common")
-)
-
-if common not in sys.path:
-    sys.path.insert(0, common)
-
-from rulebase import Severity
+# from kutils.common.rulebase import Severity
+from kutils.common.rulebase import Severity
 
 SeverityToStr = {
     Severity.ERROR: "Errors",

@@ -1,0 +1,17 @@
+COPYING
+README.md
+pyproject.toml
+kutils/common/__init__.py
+kutils/common/boundingbox.py
+kutils/common/geometry.py
+kutils/common/kicad_mod.py
+kutils/common/kicad_sym.py
+kutils/common/lib_table.py
+kutils/common/print_color.py
+kutils/common/rulebase.py
+kutils/common/sexpr.py
+kutils/klc_util.egg-info/PKG-INFO
+kutils/klc_util.egg-info/SOURCES.txt
+kutils/klc_util.egg-info/dependency_links.txt
+kutils/klc_util.egg-info/requires.txt
+kutils/klc_util.egg-info/top_level.txt

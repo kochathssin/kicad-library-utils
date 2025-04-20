@@ -1,0 +1,2 @@
+[console_scripts]
+klc-check-symbol = klc_check.check_symbol:cli

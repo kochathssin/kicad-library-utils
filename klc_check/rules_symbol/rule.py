@@ -1,5 +1,5 @@
-from kicad_sym import KicadSymbol, Pin, mm_to_mil
-from rulebase import KLCRuleBase, Verbosity
+from kutils.common.kicad_sym import KicadSymbol, Pin, mm_to_mil
+from kutils.common.rulebase import KLCRuleBase, Verbosity
 
 
 def pinString(pin: Pin, loc: bool = True, unit=None, convert=None) -> str:

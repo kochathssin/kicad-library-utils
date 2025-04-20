@@ -7,8 +7,10 @@ import math
 import time
 from typing import Any, Dict, Iterable, List, Optional, Tuple, Union
 
-import sexpr
-from boundingbox import BoundingBox
+from . import sexpr
+from .boundingbox import BoundingBox
+
+
 
 
 # Rotate a point by given angle (in degrees)

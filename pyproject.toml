@@ -1,5 +1,30 @@
+[project]
+name = "klc-util"
+version = "0.1.0"
+description = "A collection of tools, tests, utilities for KLC library management"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "black>=25.1.0",
+    "codespell>=2.4.1",
+    "flake8>=7.1.1",
+    "isort>=6.0.0",
+    "jinja2>=3.1.5",
+    "pygments>=2.19.1",
+    "wsdiff>=0.1.2",
+]
+
 [tool.black]
 target-version = ["py38"]
 
 [tool.isort]
 profile = "black"
+
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[dependency-groups]
+dev = [
+    "ipython>=8.34.0",
+    "klc-util",

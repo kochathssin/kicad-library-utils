@@ -13,17 +13,13 @@ from glob import glob  # enable windows wildcards
 from multiprocessing import JoinableQueue, Lock, Process, Queue
 from typing import List, Optional, Tuple
 
-common = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), os.path.pardir, "common")
-)
-if common not in sys.path:
-    sys.path.insert(0, common)
 
-import junit
-from kicad_sym import KicadFileFormatError, KicadLibrary
-from print_color import PrintColor
-from rulebase import Verbosity, logError
+from kutils.common.kicad_sym import KicadFileFormatError, KicadLibrary
+from kutils.common.print_color import PrintColor
+from kutils.common.rulebase import Verbosity, logError
+
 from rules_symbol import get_all_symbol_rules
+import junit
 from rules_symbol.rule import KLCRule
 
 

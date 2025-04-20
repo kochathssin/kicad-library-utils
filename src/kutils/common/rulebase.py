@@ -4,7 +4,7 @@ import os
 from enum import Enum
 from typing import List
 
-from print_color import PrintColor
+from .print_color import PrintColor
 
 
 def logError(
