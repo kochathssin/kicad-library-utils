@@ -3,7 +3,12 @@
 *.bak
 symbol-generators/**/*kicad_sym
 .vscode
+*.egg-info
+
 
 # CI output files
 metrics.txt
 junit*.xml
+
+# UV 
+*.lock
