@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 
 from pathlib import Path
-import sys
 from collections import defaultdict
 from klc_common.kicad_mod import KicadMod
 

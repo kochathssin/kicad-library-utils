@@ -30,7 +30,7 @@ class SymbolCheck:
         use_color: bool = True,
         no_warnings: bool = False,
         silent: bool = False,
-        log: bool = False
+        log: bool = False,
     ):
         self.footprints = footprints
         self.printer = PrintColor(use_color=use_color)
@@ -260,7 +260,8 @@ def worker(
     # output all the metrics at once
     outp.put(CheckResults(i, c.error_count, c.warning_count, c.junit_cases, c.metrics))
 
-def cli(): 
+
+def cli():
     parser = argparse.ArgumentParser(
         description=(
             "Checks KiCad library files (.kicad_sym) against KiCad Library Convention"
@@ -390,7 +391,7 @@ def cli():
     task_queue = JoinableQueue()
     out_queue = Queue()
 
-    for (filename, size) in files:
+    for filename, size in files:
         task_queue.put(filename)
 
     jobs = []
@@ -475,4 +476,3 @@ def cli():
 
 if __name__ == "__main__":
     cli()
-

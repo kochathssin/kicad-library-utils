@@ -1,5 +1,3 @@
-import os
-import sys
 from typing import Any, Dict
 
 from klc_common.kicad_mod import KicadMod

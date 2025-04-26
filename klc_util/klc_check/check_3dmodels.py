@@ -13,14 +13,20 @@ import os
 import sys
 
 
-def cli(): 
+def cli():
     parser = argparse.ArgumentParser(description="Check 3D model paths")
 
     parser.add_argument(
-        "--pretty", nargs="+", help="List of .pretty footprint directories", action="store"
+        "--pretty",
+        nargs="+",
+        help="List of .pretty footprint directories",
+        action="store",
     )
     parser.add_argument(
-        "--models", nargs="+", help="List of .3dshapes 3D model directories", action="store"
+        "--models",
+        nargs="+",
+        help="List of .3dshapes 3D model directories",
+        action="store",
     )
     parser.add_argument("-v", "--verbose", action="count")
 
@@ -41,7 +47,6 @@ def cli():
         print("No .3dshapes directories supplied")
         sys.exit(1)
 
-
     for lib in args.pretty:
         if os.path.exists(lib) and lib.endswith(".pretty") and os.path.isdir(lib):
             name = os.path.basename(lib).replace(".pretty", "")
@@ -51,7 +56,6 @@ def cli():
         if os.path.exists(lib) and lib.endswith(".3dshapes") and os.path.isdir(lib):
             name = os.path.basename(lib).replace(".3dshapes", "")
             models[name] = os.path.abspath(lib)
-
 
     errors = 0
 
@@ -100,5 +104,6 @@ def cli():
 
     sys.exit(errors)
 
-if __name__ == "__main__": 
+
+if __name__ == "__main__":
     cli()
