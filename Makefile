@@ -1,4 +1,4 @@
-SPELLING_PATHS = $(wildcard *.md) docs src common klc-check test tools packages3d symbol-generators
+SPELLING_PATHS = $(wildcard *.md) docs src common klc_check test tools packages3d symbol-generators
 SPELLING_EXCLUDE_FILE = .codespell-excludes
 SPELLING_IGNORE_WORDS_FILE = .codespell-ignore-words
 SPELLING_SKIP_FILENAMES = .mypy_cache *.csv stm32_generator.py
@@ -44,19 +44,19 @@ style-check:
 
 .PHONY: test-klc-footprints
 test-klc-footprints:
-	python3 klc-check/check_footprint.py \
+	python3 klc_check/check_footprint.py \
 		--unittest \
-		klc-check/test_footprint.pretty/*__*.kicad_mod
+		klc_check/test_footprint.pretty/*__*.kicad_mod
 
-	python klc-check/check_footprint.py -vv \
-		klc-check/test_footprint.pretty/SO-8_3.9x4.9mm_P1.27mm.kicad_mod
+	python klc_check/check_footprint.py -vv \
+		klc_check/test_footprint.pretty/SO-8_3.9x4.9mm_P1.27mm.kicad_mod
 
 
 .PHONY: test-klc-symbols
 test-klc-symbols:
-	python3 klc-check/check_symbol.py \
+	python3 klc_check/check_symbol.py \
 	--unittest \
-	klc-check/test_symbol/*.kicad_sym
+	klc_check/test_symbol/*.kicad_sym
 
 # Compare the libraries in the test_symbol directory to make sure comparelibs.py works
 # We do all the checks, but we exclude S5.1 because there are no footprints in this repo.
@@ -64,9 +64,9 @@ test-klc-symbols:
 # is KLC compliant or not.
 .PHONY: test-comparelibs-symbols
 test-comparelibs-symbols:
-	python3 klc-check/comparelibs.py -v \
-		--old klc-check/test_symbol/comparelibs_old/* \
-		--new klc-check/test_symbol/comparelibs_new/* \
+	python3 klc_check/comparelibs.py -v \
+		--old klc_check/test_symbol/comparelibs_old/* \
+		--new klc_check/test_symbol/comparelibs_new/* \
 		--check --check-derived \
 		--junit junit-comparelibs.xml \
 		--exclude S5.1 \
