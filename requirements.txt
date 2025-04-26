@@ -1,4 +1,0 @@
-codespell
-isort
-black
-flake8
