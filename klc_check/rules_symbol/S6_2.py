@@ -1,7 +1,7 @@
 import re
 from collections import Counter
 
-from rulebase import isValidName
+from kutils.common.rulebase import isValidName
 from rules_symbol.rule import KLCRule
 
 DISALLOWED_FILLER_TOKENS = frozenset(

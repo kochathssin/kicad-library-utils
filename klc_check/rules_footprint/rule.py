@@ -10,7 +10,7 @@ if common not in sys.path:
     sys.path.insert(0, common)
 
 from kicad_mod import KicadMod
-from rulebase import KLCRuleBase
+from kutils.common.rulebase import KLCRuleBase
 
 
 def mapToGrid(dimension: float, grid: float) -> float:

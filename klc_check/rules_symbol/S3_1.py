@@ -1,6 +1,6 @@
 import math
 
-from kicad_sym import mm_to_mil
+from kutils.common.kicad_sym import mm_to_mil
 from rules_symbol.rule import KLCRule
 
 

@@ -1,7 +1,7 @@
 import platform
 
-from kicad_sym import KicadSymbol
-from rulebase import checkLineEndings
+from kutils.common import KicadSymbol
+from kutils.common.rulebase import checkLineEndings
 from rules_symbol.rule import KLCRule
 
 

@@ -3,7 +3,7 @@ import re
 from typing import Any, Dict
 
 from kicad_mod import KicadMod
-from rulebase import isValidName
+from kutils.common.rulebase import isValidName
 from rules_footprint.rule import KLCRule
 
 SYSMOD_PREFIX = "${KICAD9_3DMODEL_DIR}/"

@@ -1,4 +1,4 @@
-from kicad_sym import KicadSymbol
+from kutils.common.kicad_sym import KicadSymbol
 from rules_symbol.rule import KLCRule
 
 

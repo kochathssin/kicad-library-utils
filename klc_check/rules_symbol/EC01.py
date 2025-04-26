@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 import math
 
-import geometry
-from kicad_sym import Bezier, Polyline
+
+from kutils.common import geometry
+from kutils.common.kicad_sym import Bezier, Polyline
 from rules_symbol.rule import KLCRule
 
 

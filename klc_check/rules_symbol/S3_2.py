@@ -1,6 +1,6 @@
 from typing import List
 
-from kicad_sym import KicadSymbol, Pin, Property, mil_to_mm, mm_to_mil
+from kutils.common.kicad_sym import KicadSymbol, Pin, Property, mil_to_mm, mm_to_mil
 from rules_symbol.rule import KLCRule
 
 

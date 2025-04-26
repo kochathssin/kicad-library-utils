@@ -1,7 +1,7 @@
 import sys
 from typing import List
 
-from kicad_sym import KicadSymbol, Pin
+from kutils.common.kicad_sym import KicadSymbol, Pin
 from rules_symbol.rule import KLCRule, pinString
 
 

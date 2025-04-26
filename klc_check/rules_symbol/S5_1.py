@@ -1,7 +1,7 @@
 import fnmatch
 import os
 
-from rulebase import isValidName
+from kutils.common.rulebase import isValidName
 from rules_symbol.rule import KLCRule
 
 
