@@ -2,9 +2,8 @@
 # https://github.com/michal777/KiCad_Lib_Check
 
 from typing import Any, Dict, List
-
-from geometry import Point, Seg2D
-from kicad_mod import KicadMod
+from kutils.common.geometry import Point, Seg2D
+from kutils.common import KicadMod
 from rules_footprint.rule import KLCRule, graphItemString
 
 

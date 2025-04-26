@@ -7,17 +7,10 @@ import sys
 import traceback
 from glob import glob
 from typing import Tuple
-
-common = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), os.path.pardir, "common")
-)
-if common not in sys.path:
-    sys.path.insert(0, common)
-
 import junit
-from kicad_mod import KicadMod
-from print_color import PrintColor
-from rulebase import Verbosity, logError
+from kutils.common import KicadMod
+from kutils.common.print_color import PrintColor
+from kutils.common.rulebase import Verbosity, logError
 from rules_footprint import get_all_footprint_rules
 from rules_footprint.rule import KLCRule
 

@@ -3,7 +3,7 @@
 
 from typing import Any, Dict, List, Optional
 
-from kicad_mod import KicadMod
+from kutils.common import KicadMod
 from rules_footprint.klc_constants import (
     KLC_FAB_WIDTH,
     KLC_FAB_WIDTH_MAX,

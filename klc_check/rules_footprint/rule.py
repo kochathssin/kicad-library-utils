@@ -1,15 +1,7 @@
 import os
 import sys
 from typing import Any, Dict
-
-common = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), os.path.pardir, "common")
-)
-
-if common not in sys.path:
-    sys.path.insert(0, common)
-
-from kicad_mod import KicadMod
+from kutils.common import KicadMod
 from kutils.common.rulebase import KLCRuleBase
 
 

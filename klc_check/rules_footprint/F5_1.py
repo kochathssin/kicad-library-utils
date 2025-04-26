@@ -2,7 +2,7 @@ import cmath
 from copy import deepcopy
 from typing import Any, Dict, List
 
-from kicad_mod import KicadMod
+from kutils.common import KicadMod
 from rules_footprint.klc_constants import (
     KLC_SILK_WIDTH,
     KLC_SILK_WIDTH_ALLOWED,

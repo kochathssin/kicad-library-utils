@@ -2,7 +2,7 @@ import os
 import re
 from typing import Any, Dict
 
-from kicad_mod import KicadMod
+from kutils.common import KicadMod
 from kutils.common.rulebase import isValidName
 from rules_footprint.rule import KLCRule
 

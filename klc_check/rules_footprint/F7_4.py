@@ -13,7 +13,7 @@
 import re
 from typing import Any, Dict, List
 
-from kicad_mod import KicadMod
+from kutils.common import KicadMod
 from rules_footprint.rule import KLCRule
 
 
