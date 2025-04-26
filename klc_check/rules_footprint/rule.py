@@ -1,5 +1,3 @@
-import os
-import sys
 from typing import Any, Dict
 from kutils.common import KicadMod
 from kutils.common.rulebase import KLCRuleBase

@@ -1,8 +1,6 @@
 import os
-import sys
 from typing import List
 from xml.etree import ElementTree as ET
-# from kutils.common.rulebase import Severity
 from kutils.common.rulebase import Severity
 
 SeverityToStr = {

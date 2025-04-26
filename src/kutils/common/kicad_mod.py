@@ -11,8 +11,6 @@ from . import sexpr
 from .boundingbox import BoundingBox
 
 
-
-
 # Rotate a point by given angle (in degrees)
 def _rotatePoint(point: Dict[str, float], degrees: float) -> Dict[str, float]:
 

@@ -1,2 +1,2 @@
-from .kicad_mod import KicadMod 
-from .kicad_sym import KicadSymbol, KicadLibrary
+from .kicad_mod import KicadMod  # NOQA: F401
+from .kicad_sym import KicadSymbol, KicadLibrary  # NOQA: F401

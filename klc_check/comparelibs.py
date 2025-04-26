@@ -12,26 +12,17 @@ import fnmatch
 import os
 import sys
 from glob import glob
+import check_symbol
+import junit
+from kutils.common import KicadLibrary
+from kutils.common.print_color import PrintColor
+from kutils.common.rulebase import Verbosity
+from kutils.common.sexpr import build_sexp, format_sexp
 
 env_verbose_diff_limit = os.environ.get("VERBOSE_DIFF_LIMIT", "1048576")
 VERBOSE_DIFF_LIMIT = (
     int(env_verbose_diff_limit) if env_verbose_diff_limit.isdigit() else 1024 * 1024
 )  # 1MB
-
-# Path to common directory
-common = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), os.path.pardir, "common")
-)
-
-if common not in sys.path:
-    sys.path.insert(0, common)
-
-import check_symbol
-import junit
-from kicad_sym import KicadLibrary
-from print_color import PrintColor
-from rulebase import Verbosity
-from sexpr import build_sexp, format_sexp
 
 
 def ExitError(msg):
