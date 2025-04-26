@@ -3,7 +3,7 @@
 *.bak
 symbol-generators/**/*kicad_sym
 .vscode
-*.egg-info
+*.egg-info/*
 
 
 # CI output files
