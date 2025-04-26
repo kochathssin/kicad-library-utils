@@ -5,8 +5,6 @@ import os
 import re
 from typing import Any, Dict, List, Optional
 
-from kutils.common.boundingbox import BoundingBox
-from kutils.common import KicadMod
 from rules_footprint.klc_constants import KLC_CRTYD_GRID, KLC_CRTYD_WIDTH
 from rules_footprint.rule import (
     KLCRule,
@@ -16,6 +14,9 @@ from rules_footprint.rule import (
     mapToGrid,
     mmToNanoMeter,
 )
+
+from kutils.common import KicadMod
+from kutils.common.boundingbox import BoundingBox
 
 
 class Rule(KLCRule):

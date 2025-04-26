@@ -3,8 +3,9 @@
 # math and comments from Michal script
 # https://github.com/michal777/KiCad_Lib_Check
 
-from .rule import KLCRule, getStartPoint, getEndPoint, graphItemString
 import math
+
+from .rule import KLCRule, getEndPoint, getStartPoint, graphItemString
 
 
 class Rule(KLCRule):

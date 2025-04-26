@@ -13,14 +13,13 @@ from glob import glob  # enable windows wildcards
 from multiprocessing import JoinableQueue, Lock, Process, Queue
 from typing import List, Optional, Tuple
 
+import junit
+from rules_symbol import get_all_symbol_rules
+from rules_symbol.rule import KLCRule
 
 from kutils.common.kicad_sym import KicadFileFormatError, KicadLibrary
 from kutils.common.print_color import PrintColor
 from kutils.common.rulebase import Verbosity, logError
-
-from rules_symbol import get_all_symbol_rules
-import junit
-from rules_symbol.rule import KLCRule
 
 
 class SymbolCheck:

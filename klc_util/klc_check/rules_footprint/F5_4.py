@@ -3,8 +3,9 @@
 
 from typing import Any, Dict, List
 
-from klc_common.kicad_mod import KicadMod
 from klc_common.geometry import Point, Seg2D
+from klc_common.kicad_mod import KicadMod
+
 from .rule import KLCRule, graphItemString
 
 

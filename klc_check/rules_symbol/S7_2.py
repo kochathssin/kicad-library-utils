@@ -1,5 +1,6 @@
-from kutils.common.kicad_sym import KicadSymbol
 from rules_symbol.rule import KLCRule
+
+from kutils.common.kicad_sym import KicadSymbol
 
 
 class Rule(KLCRule):

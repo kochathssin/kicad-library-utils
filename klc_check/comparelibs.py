@@ -12,8 +12,10 @@ import fnmatch
 import os
 import sys
 from glob import glob
+
 import check_symbol
 import junit
+
 from kutils.common import KicadLibrary
 from kutils.common.print_color import PrintColor
 from kutils.common.rulebase import Verbosity

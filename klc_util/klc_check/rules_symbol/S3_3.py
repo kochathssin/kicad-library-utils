@@ -2,6 +2,7 @@ import math
 from typing import Optional
 
 from klc_common.kicad_sym import KicadSymbol, Polyline, mil_to_mm, mm_to_mil
+
 from .rule import KLCRule
 
 

@@ -2,6 +2,7 @@ import sys
 from typing import List
 
 from klc_common.kicad_sym import KicadSymbol, Pin
+
 from .rule import KLCRule, pinString
 
 

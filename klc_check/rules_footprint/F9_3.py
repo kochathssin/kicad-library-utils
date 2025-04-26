@@ -2,9 +2,10 @@ import os
 import re
 from typing import Any, Dict
 
+from rules_footprint.rule import KLCRule
+
 from kutils.common import KicadMod
 from kutils.common.rulebase import isValidName
-from rules_footprint.rule import KLCRule
 
 SYSMOD_PREFIX = "${KICAD9_3DMODEL_DIR}/"
 OLD_SYSMOD_PREFIX_RE = r"^(\$\{KICAD[0-8]_3DMODEL_DIR\})/"

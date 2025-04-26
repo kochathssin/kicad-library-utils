@@ -1,4 +1,5 @@
 from klc_common.kicad_sym import mil_to_mm, mm_to_mil
+
 from .rule import KLCRule
 
 

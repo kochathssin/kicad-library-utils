@@ -1,34 +1,33 @@
 #!/usr/bin/env python3
 
-import tempfile
-import string
+import argparse
+import fnmatch
 import functools
-import traceback
-import warnings
-import sys
+import logging
+import multiprocessing
 import os
 import re
-import argparse
+import string
 import subprocess
-from pathlib import Path
-import fnmatch
-from typing import Optional
-import multiprocessing
-import logging
+import sys
+import tempfile
+import traceback
+import warnings
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Optional
 
-
-from pygments.lexer import RegexLexer
-from pygments import token
-import wsdiff
-
-from klc_common import kicad_sym
-from klc_html_diff import print_fp_properties
-from klc_html_diff import print_sym_properties
-from klc_html_diff import render_fp
-from klc_html_diff import render_sym
 import jinja2
-
+import wsdiff
+from klc_common import kicad_sym
+from klc_html_diff import (
+    print_fp_properties,
+    print_sym_properties,
+    render_fp,
+    render_sym,
+)
+from pygments import token
+from pygments.lexer import RegexLexer
 
 ERROR_TEMPLATE = """<!DOCTYPE html>
 <html>
@@ -101,12 +100,12 @@ def js_str_list(l):  # NOQA: E741
 def temporary_symbol_library(symbol_lines: list[str]) -> str:
     if symbol_lines and not symbol_lines[0].strip().startswith("(symbol"):
         warnings.warn(
-            f"Leading garbage in same line before symbol definition or broken symbol index"
+            "Leading garbage in same line before symbol definition or broken symbol index"
         )  # NOQA: E501, F541
 
     if symbol_lines and not symbol_lines[-1].strip().endswith(")"):
         warnings.warn(
-            f"Trailing garbage in same line after symbol definition or broken symbol index"
+            "Trailing garbage in same line after symbol definition or broken symbol index"
         )  # NOQA: E501, F541
 
     content = "\n".join(symbol_lines)
@@ -472,8 +471,9 @@ class HTMLDiff:
         elif new.suffix == ".pretty":
             if ":" in old.suffix or ":" in new.suffix:
                 raise ValueError(
-                    "Giving library item names via [library]:[item_name] is only supported for symbol libraries. To compare individual footprints, simply list their .kicad_mod files inside the .pretty directory."
-                )  # NOQA: E501
+                    "Giving library item names via [library]:[item_name] is only supported for symbol libraries."
+                    "To compare individual footprints, simply list their .kicad_mod files inside the .pretty directory."
+                )
 
             if self.output is None:
                 self.output = new.with_suffix(".diff")

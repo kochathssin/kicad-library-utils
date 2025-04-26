@@ -3,6 +3,7 @@ from copy import deepcopy
 from typing import Any, Dict, List
 
 from klc_common.kicad_mod import KicadMod
+
 from .klc_constants import (
     KLC_SILK_WIDTH,
     KLC_SILK_WIDTH_ALLOWED,

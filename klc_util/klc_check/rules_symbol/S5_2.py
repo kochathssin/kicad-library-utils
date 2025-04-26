@@ -2,6 +2,7 @@ import re
 from typing import List
 
 from klc_common.kicad_sym import KicadSymbol
+
 from .rule import KLCRule
 
 

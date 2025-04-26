@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 import math
 
-from klc_common.kicad_sym import Polyline
-from .rule import KLCRule
-
 from klc_common import geometry
+from klc_common.kicad_sym import Polyline
+
+from .rule import KLCRule
 
 # class RoundedPoint:
 

@@ -7,12 +7,14 @@ import sys
 import traceback
 from glob import glob
 from typing import Tuple
+
 import junit
+from rules_footprint import get_all_footprint_rules
+from rules_footprint.rule import KLCRule
+
 from kutils.common import KicadMod
 from kutils.common.print_color import PrintColor
 from kutils.common.rulebase import Verbosity, logError
-from rules_footprint import get_all_footprint_rules
-from rules_footprint.rule import KLCRule
 
 
 def check_library(

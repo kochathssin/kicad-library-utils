@@ -6,8 +6,7 @@ import os
 import sys
 from glob import glob  # enable windows wildcards
 
-from kutils import PrintColor
-from kutils import KicadMod
+from kutils import KicadMod, PrintColor
 
 
 class Config:

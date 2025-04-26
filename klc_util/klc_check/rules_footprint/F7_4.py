@@ -14,6 +14,7 @@ import re
 from typing import Any, Dict, List
 
 from klc_common.kicad_mod import KicadMod
+
 from .rule import KLCRule
 
 

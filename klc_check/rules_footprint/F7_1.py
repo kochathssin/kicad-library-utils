@@ -1,5 +1,6 @@
-from kutils.common import KicadMod
 from rules_footprint.rule import KLCRule
+
+from kutils.common import KicadMod
 
 
 class Rule(KLCRule):

@@ -4,6 +4,7 @@
 from typing import Any, Dict, List, Optional
 
 from klc_common.kicad_mod import KicadMod
+
 from .klc_constants import (
     KLC_FAB_WIDTH,
     KLC_FAB_WIDTH_MAX,

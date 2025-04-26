@@ -1,6 +1,7 @@
-from xml.etree import ElementTree as ET
-from typing import List
 import os
+from typing import List
+from xml.etree import ElementTree as ET
+
 from klc_common.rulebase import Severity
 
 SeverityToStr = {

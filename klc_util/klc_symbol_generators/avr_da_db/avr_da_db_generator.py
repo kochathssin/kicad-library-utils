@@ -9,11 +9,11 @@ Reference Manual PDFs.
 Usage: python3 make_avr_dy.py > MCU_Microchip_AVR_Dx.kicad_sym
 """
 
-import re
 import math
 import os.path as osp
+import re
 import string
-from collections import namedtuple, deque
+from collections import deque, namedtuple
 
 Device = namedtuple("Device", "family flash_size pin_count sram_size")
 

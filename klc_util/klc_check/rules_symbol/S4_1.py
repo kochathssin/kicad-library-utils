@@ -1,6 +1,7 @@
 from typing import List
 
 from klc_common.kicad_sym import KicadSymbol, Pin, mm_to_mil
+
 from .rule import KLCRule, pinString
 
 

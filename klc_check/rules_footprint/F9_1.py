@@ -1,8 +1,9 @@
 import os
 import re
 
-from kutils.common.rulebase import isValidName
 from rules_footprint.rule import KLCRule
+
+from kutils.common.rulebase import isValidName
 
 
 class Rule(KLCRule):

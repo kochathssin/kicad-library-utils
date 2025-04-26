@@ -2,6 +2,7 @@ import fnmatch
 import os
 
 from klc_common.rulebase import isValidName
+
 from .rule import KLCRule
 
 

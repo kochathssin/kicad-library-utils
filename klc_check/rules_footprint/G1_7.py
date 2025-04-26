@@ -1,7 +1,8 @@
 import platform
 
-from kutils.common.rulebase import checkLineEndings
 from rules_footprint.rule import KLCRule
+
+from kutils.common.rulebase import checkLineEndings
 
 
 class Rule(KLCRule):

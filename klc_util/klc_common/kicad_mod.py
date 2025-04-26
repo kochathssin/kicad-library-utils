@@ -6,6 +6,7 @@ import copy
 import math
 import time
 from typing import Any, Dict, Iterable, List, Optional, Tuple, Union
+
 from . import sexpr
 from .boundingbox import BoundingBox
 

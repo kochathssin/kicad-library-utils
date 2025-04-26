@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 import math
 
+from rules_symbol.rule import KLCRule
 
 from kutils.common import geometry
 from kutils.common.kicad_sym import Bezier, Polyline
-from rules_symbol.rule import KLCRule
 
 
 class Rule(KLCRule):

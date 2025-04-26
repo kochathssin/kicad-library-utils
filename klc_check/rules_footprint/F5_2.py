@@ -3,7 +3,6 @@
 
 from typing import Any, Dict, List, Optional
 
-from kutils.common import KicadMod
 from rules_footprint.klc_constants import (
     KLC_FAB_WIDTH,
     KLC_FAB_WIDTH_MAX,
@@ -16,6 +15,8 @@ from rules_footprint.klc_constants import (
     KLC_TEXT_THICKNESS_MIN,
 )
 from rules_footprint.rule import KLCRule, graphItemString, mapToGrid
+
+from kutils.common import KicadMod
 
 
 class Rule(KLCRule):

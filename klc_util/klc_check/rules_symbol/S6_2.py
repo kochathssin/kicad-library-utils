@@ -1,8 +1,9 @@
 import re
+from collections import Counter
 
 from klc_common.rulebase import isValidName
+
 from .rule import KLCRule
-from collections import Counter
 
 DISALLOWED_FILLER_TOKENS = frozenset(
     [

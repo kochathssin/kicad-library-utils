@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 
+import collections
 import math
 import warnings
-import sys
-import collections
-from pathlib import Path
 from fnmatch import fnmatch
-from klc_common.kicad_mod import KicadMod
-from .svg_util import Tag, setup_svg, bbox, add_bboxes, define_arc
+from pathlib import Path
 
+from klc_common.kicad_mod import KicadMod
+
+from .svg_util import Tag, add_bboxes, bbox, define_arc, setup_svg
 
 LAYERS = [
     "Names",
@@ -356,8 +356,8 @@ def _render_mod_internal(mod):
 
         for layer in LAYERS:
             if any(
-                fnmatch(layer, l.replace(".", "_")) for l in pad["layers"]
-            ):  # NOQA: E741
+                fnmatch(layer, l.replace(".", "_")) for l in pad["layers"]  # NOQA: E741
+            ):
 
                 # Custom pads are rendered by their primitives, which can have fills or not
                 if pad["shape"] == "custom":
@@ -393,9 +393,9 @@ def render_mod(data):
         tags[layer.replace(".", "_")].append(tag)
         bboxes.append(bbox)
 
-    layer_key = lambda layer: (
+    layer_key = lambda layer: (  # NOQA: E731, E501
         f"{LAYERS.index(layer):20d}" if layer in LAYERS else f"Z{layer}"
-    )  # NOQA: E731, E501
+    )
     tags = [
         tag
         for layer in sorted(tags, key=layer_key, reverse=True)

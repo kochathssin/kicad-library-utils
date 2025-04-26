@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 
 from klc_common.boundingbox import BoundingBox
 from klc_common.kicad_mod import KicadMod
+
 from .klc_constants import KLC_CRTYD_GRID, KLC_CRTYD_WIDTH
 from .rule import (
     KLCRule,

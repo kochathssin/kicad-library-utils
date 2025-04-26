@@ -1,8 +1,9 @@
 import math
 from typing import Optional
 
-from kutils.common.kicad_sym import KicadSymbol, Polyline, mil_to_mm, mm_to_mil
 from rules_symbol.rule import KLCRule
+
+from kutils.common.kicad_sym import KicadSymbol, Polyline, mil_to_mm, mm_to_mil
 
 
 class Rule(KLCRule):

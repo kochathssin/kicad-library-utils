@@ -1,6 +1,7 @@
 import platform
 
 from klc_common.rulebase import checkLineEndings
+
 from .rule import KLCRule
 
 

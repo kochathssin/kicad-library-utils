@@ -3,6 +3,7 @@ import argparse
 import os
 import sys
 from glob import glob  # enable windows wildcards
+
 from klc_common.kicad_mod import KicadMod
 from klc_common.print_color import PrintColor
 

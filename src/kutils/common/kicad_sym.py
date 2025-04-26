@@ -11,8 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from . import geometry
-from . import sexpr
+from . import geometry, sexpr
 
 
 class KicadFileFormatError(ValueError):

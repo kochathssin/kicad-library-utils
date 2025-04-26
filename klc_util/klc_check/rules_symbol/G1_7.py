@@ -2,6 +2,7 @@ import platform
 
 from klc_common.kicad_sym import KicadSymbol
 from klc_common.rulebase import checkLineEndings
+
 from .rule import KLCRule
 
 

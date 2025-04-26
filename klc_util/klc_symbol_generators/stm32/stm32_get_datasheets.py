@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 
+import fnmatch
 import multiprocessing
 import pathlib
-import fnmatch
 
 import click
-import tqdm
 import requests
+import tqdm
 from bs4 import BeautifulSoup
 
 

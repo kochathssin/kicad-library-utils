@@ -1,8 +1,9 @@
 import fnmatch
 import os
 
-from kutils.common.rulebase import isValidName
 from rules_symbol.rule import KLCRule
+
+from kutils.common.rulebase import isValidName
 
 
 class Rule(KLCRule):

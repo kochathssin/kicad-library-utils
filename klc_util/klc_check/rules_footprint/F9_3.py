@@ -4,6 +4,7 @@ from typing import Any, Dict
 
 from klc_common.kicad_mod import KicadMod
 from klc_common.rulebase import isValidName
+
 from .rule import KLCRule
 
 SYSMOD_PREFIX = "${KICAD8_3DMODEL_DIR}/"

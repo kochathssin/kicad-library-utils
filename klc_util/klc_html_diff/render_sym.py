@@ -3,8 +3,10 @@
 import re
 import sys
 from pathlib import Path
+
 from klc_common import kicad_sym  # NOQA: F811
-from .svg_util import Tag, setup_svg, bbox, add_bboxes, define_arc
+
+from .svg_util import Tag, add_bboxes, bbox, define_arc, setup_svg
 
 
 def elem_style(elem):

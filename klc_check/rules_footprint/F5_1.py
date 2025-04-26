@@ -2,7 +2,6 @@ import cmath
 from copy import deepcopy
 from typing import Any, Dict, List
 
-from kutils.common import KicadMod
 from rules_footprint.klc_constants import (
     KLC_SILK_WIDTH,
     KLC_SILK_WIDTH_ALLOWED,
@@ -10,6 +9,8 @@ from rules_footprint.klc_constants import (
     KLC_TEXT_THICKNESS,
 )
 from rules_footprint.rule import KLCRule, graphItemString
+
+from kutils.common import KicadMod
 
 
 class Rule(KLCRule):

@@ -15,8 +15,8 @@ import argparse
 import os
 import sys
 
-
 from klc_common.lib_table import LibTable
+
 from . import junit
 
 

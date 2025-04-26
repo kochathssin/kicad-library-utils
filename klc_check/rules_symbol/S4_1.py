@@ -1,7 +1,8 @@
 from typing import List
 
-from kutils.common.kicad_sym import KicadSymbol, Pin, mm_to_mil
 from rules_symbol.rule import KLCRule, pinString
+
+from kutils.common.kicad_sym import KicadSymbol, Pin, mm_to_mil
 
 
 class Rule(KLCRule):

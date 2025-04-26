@@ -7,17 +7,19 @@ import re
 import sys
 import time
 import traceback
+from dataclasses import dataclass
 from functools import lru_cache
 from glob import glob  # enable windows wildcards
 from multiprocessing import JoinableQueue, Lock, Process, Queue
 from typing import List, Optional, Tuple
-from dataclasses import dataclass
+
 from klc_common.kicad_sym import KicadFileFormatError, KicadLibrary
 from klc_common.print_color import PrintColor
 from klc_common.rulebase import Verbosity, logError
+
+from klc_check import junit
 from klc_check.rules_symbol import get_all_symbol_rules
 from klc_check.rules_symbol.rule import KLCRule
-from klc_check import junit
 
 
 class SymbolCheck:

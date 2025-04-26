@@ -11,9 +11,10 @@ from typing import Tuple
 from klc_common.kicad_mod import KicadMod
 from klc_common.print_color import PrintColor
 from klc_common.rulebase import Verbosity, logError
+
+from . import junit
 from .rules_footprint import get_all_footprint_rules
 from .rules_footprint.rule import KLCRule
-from . import junit
 
 
 def check_library(

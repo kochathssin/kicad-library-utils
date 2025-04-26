@@ -13,12 +13,12 @@ import os
 import sys
 from glob import glob
 
-from . import check_symbol
 from klc_common.kicad_sym import KicadLibrary
 from klc_common.print_color import PrintColor
 from klc_common.rulebase import Verbosity
 from klc_common.sexpr import build_sexp, format_sexp
-from . import junit
+
+from . import check_symbol, junit
 
 env_verbose_diff_limit = os.environ.get("VERBOSE_DIFF_LIMIT", "1048576")
 VERBOSE_DIFF_LIMIT = (

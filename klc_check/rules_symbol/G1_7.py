@@ -1,8 +1,9 @@
 import platform
 
+from rules_symbol.rule import KLCRule
+
 from kutils.common import KicadSymbol
 from kutils.common.rulebase import checkLineEndings
-from rules_symbol.rule import KLCRule
 
 
 class Rule(KLCRule):

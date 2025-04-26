@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
 
-import pathlib
 import atexit
-import json
-import os
-import re
-import math
-import sys
-from collections import defaultdict
-import warnings
 import fnmatch
-from itertools import groupby
-from dataclasses import dataclass, field
+import json
+import math
+import os
+import pathlib
+import re
 import subprocess
+import sys
+import warnings
+from collections import defaultdict
+from dataclasses import dataclass, field
+from itertools import groupby
 
 import click
-from bs4 import BeautifulSoup
 import tqdm
+from bs4 import BeautifulSoup
 
 common = os.path.abspath(
     os.path.join(os.path.dirname(__file__), os.path.pardir, "common")
@@ -33,7 +33,6 @@ if common not in sys.path:
 import kicad_sym
 from DrawingElements import Drawing, DrawingPin, DrawingRectangle, ElementFill
 from Point import Point
-
 
 # Device which appear in the CubeMX chip database, but do not seem to be orderable, or which we do not want to include
 # for other reasons.
@@ -739,12 +738,8 @@ class Device:
         right = split_groups(pins["port"], r"P.|.*")
 
         # [[1,2,3],[],[],[4,5,6],[7,8,9],[]] ->  [1, 2, 3, None, 4, 5, 6, None, 7, 8, 9]
-        spaced = lambda groups: [
-            e
-            for group in groups
-            for alt in [group, [None]]  # NOQA
-            for e in alt
-            if group
+        spaced = lambda groups: [  # NOQA
+            e for group in groups for alt in [group, [None]] for e in alt if group
         ][:-1]
         spaced_len = lambda l: len(spaced(l))  # NOQA
 
@@ -757,9 +752,9 @@ class Device:
 
         # Calculate the width of the symbol
         # Newstroke at font size 50 mil has characters around 50 mil width.
-        name_width = lambda pins: (
+        name_width = lambda pins: (  # NOQA
             max(len(p.name) * 47 for p in pins if p) if pins else 0
-        )  # NOQA
+        )
 
         spaced_left, spaced_right = spaced(left), spaced(right)
         name_width_sides = name_width(spaced_left + spaced_right)
@@ -1091,8 +1086,8 @@ def cli(
 
         if skip_without_footprint and not dev.footprint:
             tqdm.tqdm.write(
-                f"\033[91mNo footprint for device {dev.name} with ST package name {dev.package}, skipping (--skip-without-footprint).\033[0m"
-            )  # NOQA
+                f"\033[91mNo footprint for device {dev.name} with ST package name {dev.package}, skipping (--skip-without-footprint).\033[0m"  # NOQA
+            )
             continue
 
         datasheet = verify_datasheet(refname, datasheet_base)

@@ -1,6 +1,7 @@
 from typing import Dict
 
 from klc_common.kicad_sym import KicadSymbol, mil_to_mm
+
 from .rule import KLCRule, positionFormater
 
 
