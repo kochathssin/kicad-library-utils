@@ -5,8 +5,10 @@ import math
 import warnings
 from fnmatch import fnmatch
 from pathlib import Path
-from kutils.common import kicad_mod
+
 from svg_util import Tag, add_bboxes, bbox, define_arc, setup_svg
+
+from kutils.common import kicad_mod
 
 LAYERS = [
     "Names",
