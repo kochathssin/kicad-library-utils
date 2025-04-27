@@ -3,16 +3,7 @@
 import re
 import sys
 from pathlib import Path
-
-try:
-    import kicad_sym
-except ImportError:
-    if (
-        common := Path(__file__).parent.parent.with_name("common").absolute()
-    ) not in sys.path:
-        sys.path.insert(0, str(common))
-
-import kicad_sym  # NOQA: F811
+from kutils.common import kicad_sym
 from svg_util import Tag, add_bboxes, bbox, define_arc, setup_svg
 
 

@@ -4,7 +4,7 @@ from xml.etree import ElementTree as ET
 
 import html_util
 from html_util import DiffProperty, PropertyType
-from kicad_mod import KicadMod
+from kutils.common import KicadMod
 
 
 def lookup(l, k, default=None):  # NOQA: 741

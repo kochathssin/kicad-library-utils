@@ -9,7 +9,8 @@ from html_util import (
     make_count_table,
     make_property_diff_table,
 )
-from kicad_sym import KicadSymbol, Property
+from kutils.common import KicadSymbol
+from kutils.common.kicad_sym import Property
 
 
 def _symbol_properties(old: KicadSymbol, new: KicadSymbol) -> list[DiffProperty]:

@@ -20,18 +20,9 @@ from typing import Optional
 import wsdiff
 from pygments import token
 from pygments.lexer import RegexLexer
-
-try:
-    # Try importing kicad_mod to figure out whether the kicad-library-utils stuff is in path
-    import kicad_mod  # NOQA: F401
-except ImportError:
-    if (
-        common := Path(__file__).parent.parent.with_name("common").absolute()
-    ) not in sys.path:
-        sys.path.insert(0, str(common))
 import jinja2
-import kicad_mod  # NOQA: F811
-import kicad_sym
+from kutils.common import kicad_mod  # NOQA: F811
+from kutils.common import kicad_sym
 import print_fp_properties
 import print_sym_properties
 import render_fp

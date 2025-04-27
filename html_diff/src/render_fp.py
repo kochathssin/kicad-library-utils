@@ -6,16 +6,7 @@ import sys
 import warnings
 from fnmatch import fnmatch
 from pathlib import Path
-
-try:
-    # Try importing kicad_mod to figure out whether the kicad-library-utils stuff is in path
-    import kicad_mod  # NOQA: F401
-except ImportError:
-    if (
-        common := Path(__file__).parent.parent.with_name("common").absolute()
-    ) not in sys.path:
-        sys.path.insert(0, str(common))
-
+from kutils.common import kicad_mod
 from svg_util import Tag, add_bboxes, bbox, define_arc, setup_svg
 
 LAYERS = [
