@@ -3,8 +3,10 @@
 import re
 import sys
 from pathlib import Path
-from kutils.common import kicad_sym
+
 from svg_util import Tag, add_bboxes, bbox, define_arc, setup_svg
+
+from kutils.common import kicad_sym
 
 
 def elem_style(elem):

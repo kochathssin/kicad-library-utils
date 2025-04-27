@@ -17,16 +17,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-import wsdiff
-from pygments import token
-from pygments.lexer import RegexLexer
 import jinja2
-from kutils.common import kicad_mod  # NOQA: F811
-from kutils.common import kicad_sym
 import print_fp_properties
 import print_sym_properties
 import render_fp
 import render_sym
+import wsdiff
+from pygments import token
+from pygments.lexer import RegexLexer
+
+from kutils.common import kicad_mod  # NOQA: F811
+from kutils.common import kicad_sym
 
 ERROR_TEMPLATE = """<!DOCTYPE html>
 <html>

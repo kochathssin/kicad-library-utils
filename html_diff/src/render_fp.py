@@ -2,7 +2,6 @@
 
 import collections
 import math
-import sys
 import warnings
 from fnmatch import fnmatch
 from pathlib import Path

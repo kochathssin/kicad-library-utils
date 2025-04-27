@@ -4,6 +4,7 @@ from xml.etree import ElementTree as ET
 
 import html_util
 from html_util import DiffProperty, PropertyType
+
 from kutils.common import KicadMod
 
 
