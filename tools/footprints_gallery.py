@@ -439,7 +439,7 @@ def main():
         help="include only footprints with existing custom JSON parameters",
     )
     args_parser.add_argument(
-        "--with-models",
+        "--with-model",
         action=argparse.BooleanOptionalAction,
         help="include only footprints with existing 3D model",
     )
@@ -466,7 +466,7 @@ def main():
     config["pcb_ori"] = args.orientation
     config["pcb_pan"] = args.pan
     config["only_with_params"] = args.with_params
-    config["only_with_models"] = args.with_models
+    config["only_with_model"] = args.with_model
     config["raytrace"] = args.raytrace
     config["viewer"] = args.viewer
 
@@ -478,7 +478,7 @@ def main():
         footprints = get_footprints_from_model_generator(config, params, args.generator)
     else:
         footprints = get_footprints_from_footprints_dir(config, params)
-        if config["only_with_models"]:
+        if config["only_with_model"]:
             footprints = list(filter(lambda f: f.has_model(config), footprints))
         footprints.sort(key=lambda f: f.pathlib_entry)
 
