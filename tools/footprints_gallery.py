@@ -30,24 +30,24 @@ from PIL import Image, ImageDraw, ImageFont
 
 BLANK_PCB = """
 (kicad_pcb
-	(version 20241229)
-	(general
-		(thickness 1.6)
-		(legacy_teardrops no)
-	)
-	(layers
-		(0 "F.Cu" signal)
-		(2 "B.Cu" signal)
-		(13 "F.Paste" user)
-		(15 "B.Paste" user)
-		(5 "F.SilkS" user "F.Silkscreen")
-		(7 "B.SilkS" user "B.Silkscreen")
-		(1 "F.Mask" user)
-		(3 "B.Mask" user)
-		(25 "Edge.Cuts" user)
-	)
-	(setup
-	)
+\t(version 20241229)
+\t(general
+\t\t(thickness 1.6)
+\t\t(legacy_teardrops no)
+\t)
+\t(layers
+\t\t(0 "F.Cu" signal)
+\t\t(2 "B.Cu" signal)
+\t\t(13 "F.Paste" user)
+\t\t(15 "B.Paste" user)
+\t\t(5 "F.SilkS" user "F.Silkscreen")
+\t\t(7 "B.SilkS" user "B.Silkscreen")
+\t\t(1 "F.Mask" user)
+\t\t(3 "B.Mask" user)
+\t\t(25 "Edge.Cuts" user)
+\t)
+\t(setup
+\t)
 """
 
 
