@@ -25,6 +25,7 @@ import pathlib
 import re
 import subprocess
 import tempfile
+import os
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -262,11 +263,10 @@ def make_gallery(config, footprints):
         print("Warning: Non valid footprints found")
         return
 
-    footprint_png = tempfile.NamedTemporaryFile(suffix=".png")
-    gallery_png = tempfile.NamedTemporaryFile(suffix=".png")
-    pcb_file = tempfile.NamedTemporaryFile(suffix=".kicad_pcb")
-
-    footprint_start_pos = pcb_file.write(BLANK_PCB.encode())
+    footprint_png = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
+    gallery_png = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
+    pcb_file = tempfile.NamedTemporaryFile(suffix=".kicad_pcb", delete=False)
+    pcb_file.close()
 
     footprint_im = Image.new("RGBA", (10, 10))
     footprint_im.save(footprint_png.name)
@@ -286,15 +286,22 @@ def make_gallery(config, footprints):
     img_w = -1
     img_h = -1
 
+    if config["gallery_output_path"]:
+        gallery_output_path = pathlib.Path(config["gallery_output_path"])
+        gallery_output_path.mkdir(parents=True, exist_ok=True)
+
     for footprint_index, footprint in enumerate(footprints):
         if config["show_progress"]:
             print(
                 f"[{footprint_index + 1}/{len(footprints)}] {footprint.get_filename()}"
             )
 
-        pcb_file.write(footprint.text)
-        pcb_file.write(b")\n")
-        pcb_file.file.flush()
+        with open(pcb_file.name, "wb") as f:
+            f.write(BLANK_PCB.encode())
+            f.write(footprint.text)
+            f.write(b")\n")
+            f.flush()
+            f.close()
 
         kicad_cli_args = [
             "kicad-cli",
@@ -317,7 +324,6 @@ def make_gallery(config, footprints):
         if config["raytrace"]:
             kicad_cli_args.append("--floor")
         subprocess.run(kicad_cli_args, capture_output=True)
-
         footprint_im = Image.open(footprint_png.name)
 
         if not gallery_im:
@@ -345,6 +351,9 @@ def make_gallery(config, footprints):
             )
 
         footprint_im.save(footprint_png.name)
+        
+        if config["gallery_output_path"]:
+            footprint_im.save(gallery_output_path / f"{footprint_index}.png")
 
         col = footprint_index % gallery_cols
         row = footprint_index // gallery_cols
@@ -354,19 +363,17 @@ def make_gallery(config, footprints):
         if config["viewer"] and footprint_index and footprint_index % 3 == 0:
             gallery_im.save(gallery_png.name)
 
-        pcb_file.seek(footprint_start_pos)
-        pcb_file.truncate()
-
     gallery_im.save(gallery_png.name)
 
-    if config["gallery_output_path"]:
-        gallery_im.save(config["gallery_output_path"])
-    else:
+    if not config["gallery_output_path"]:
         print(f"Temporary gallery image: {gallery_png.name}")
         input("Press Enter to exit...")
     gallery_im.close()
-    pcb_file.close()
+    gallery_png.close()
     footprint_png.close()
+    os.unlink(gallery_png.name)
+    os.unlink(footprint_png.name)
+    os.unlink(pcb_file.name)
 
 
 def get_params(config_params, params_path):
