@@ -21,11 +21,11 @@
 import argparse
 import json
 import math
+import os
 import pathlib
 import re
 import subprocess
 import tempfile
-import os
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -351,7 +351,7 @@ def make_gallery(config, footprints):
             )
 
         footprint_im.save(footprint_png.name)
-        
+
         if config["gallery_output_path"]:
             footprint_im.save(gallery_output_path / f"{footprint_index}.png")
 
