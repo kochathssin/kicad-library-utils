@@ -300,8 +300,6 @@ def make_gallery(config, footprints):
             f.write(BLANK_PCB.encode())
             f.write(footprint.text)
             f.write(b")\n")
-            f.flush()
-            f.close()
 
         kicad_cli_args = [
             "kicad-cli",
