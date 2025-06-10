@@ -258,15 +258,10 @@ def get_footprints_from_model_generator(config, params, generator_path):
     return footprints
 
 
-def make_gallery(config, footprints):
+def make_gallery(config, footprints, footprint_png, gallery_png, pcb_file):
     if not footprints:
         print("Warning: Non valid footprints found")
         return
-
-    footprint_png = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
-    gallery_png = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
-    pcb_file = tempfile.NamedTemporaryFile(suffix=".kicad_pcb", delete=False)
-    pcb_file.close()
 
     footprint_im = Image.new("RGBA", (10, 10))
     footprint_im.save(footprint_png.name)
@@ -362,12 +357,8 @@ def make_gallery(config, footprints):
     else:
         print(f"Temporary gallery image: {gallery_png.name}")
         input("Press Enter to exit...")
+
     gallery_im.close()
-    gallery_png.close()
-    footprint_png.close()
-    os.unlink(gallery_png.name)
-    os.unlink(footprint_png.name)
-    os.unlink(pcb_file.name)
 
 
 def get_params(config_params, params_path):
@@ -483,7 +474,20 @@ def main():
             footprints = list(filter(lambda f: f.has_model(config), footprints))
         footprints.sort(key=lambda f: f.pathlib_entry)
 
-    make_gallery(config, footprints)
+    footprint_png = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
+    gallery_png = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
+    pcb_file = tempfile.NamedTemporaryFile(suffix=".kicad_pcb", delete=False)
+    pcb_file.close()
+
+    try:
+        make_gallery(config, footprints, footprint_png, gallery_png, pcb_file)
+    finally:
+        footprint_png.close()
+        gallery_png.close()
+        pcb_file.close()
+        os.unlink(footprint_png.name)
+        os.unlink(gallery_png.name)
+        os.unlink(pcb_file.name)
 
 
 if __name__ == "__main__":
