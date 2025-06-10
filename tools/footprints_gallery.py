@@ -258,28 +258,31 @@ def get_footprints_from_model_generator(config, params, generator_path):
     return footprints
 
 
-def make_gallery(config, footprints, footprint_png, gallery_png, pcb_file):
+def make_gallery(config, footprints, footprint_png, composed_png, pcb_file):
     if not footprints:
-        print("Warning: Non valid footprints found")
+        print("Warning: No valid footprints found")
         return
-
-    footprint_im = Image.new("RGBA", (10, 10))
-    footprint_im.save(footprint_png.name)
-    footprint_im.close()
 
     title_lines_max = 2
     title_stroke = 4
     title_im_font = ImageFont.truetype(config["font_path"], config["font_size"])
 
-    gallery_cols = min(config["gallery_cols"], len(footprints))
-    gallery_rows = (
-        len(footprints) // gallery_cols + 1
-        if len(footprints) % gallery_cols
-        else len(footprints) // gallery_cols
+    should_make_composed = (
+        config["viewer"] or
+        config["composed_output_path"] or
+        not config["directory_output_path"]
     )
-    gallery_im = None
-    img_w = -1
-    img_h = -1
+
+    if should_make_composed:
+        composed_cols = min(config["composed_cols"], len(footprints))
+        composed_rows = (
+            len(footprints) // composed_cols + 1
+            if len(footprints) % composed_cols
+            else len(footprints) // composed_cols
+        )
+        composed_im = None
+        img_w = -1
+        img_h = -1
 
     for footprint_index, footprint in enumerate(footprints):
         if config["show_progress"]:
@@ -315,13 +318,13 @@ def make_gallery(config, footprints, footprint_png, gallery_png, pcb_file):
         subprocess.run(kicad_cli_args, capture_output=True)
 
         footprint_im = Image.open(footprint_png.name)
+        img_w, img_h = footprint_im.size
 
-        if not gallery_im:
-            img_w, img_h = footprint_im.size
-            gallery_im = Image.new("RGBA", (img_w * gallery_cols, img_h * gallery_rows))
-            gallery_im.save(gallery_png.name)
+        if should_make_composed and not composed_im:
+            composed_im = Image.new("RGBA", (img_w * composed_cols, img_h * composed_rows))
+            composed_im.save(composed_png.name)
             if config["viewer"]:
-                subprocess.Popen([config["viewer"], gallery_png.name])
+                subprocess.Popen([config["viewer"], composed_png.name])
 
         footprint_im_draw = ImageDraw.Draw(footprint_im)
         title_lines = footprint.get_title().split("\n")
@@ -340,25 +343,29 @@ def make_gallery(config, footprints, footprint_png, gallery_png, pcb_file):
                 stroke_fill=(0, 0, 0),
             )
 
-        footprint_im.save(footprint_png.name)
+        if should_make_composed:
+            col = footprint_index % composed_cols
+            row = footprint_index // composed_cols
+            composed_im.paste(footprint_im, [img_w * col, img_h * row])
 
-        col = footprint_index % gallery_cols
-        row = footprint_index // gallery_cols
-        gallery_im.paste(footprint_im, [img_w * col, img_h * row])
+            if config["viewer"] and footprint_index and footprint_index % 3 == 0:
+                composed_im.save(composed_png.name)
+
+        if config["directory_output_path"]:
+            footprint_im.save(config["directory_output_path"] / f"{footprint.get_title()}.png")
+
         footprint_im.close()
 
-        if config["viewer"] and footprint_index and footprint_index % 3 == 0:
-            gallery_im.save(gallery_png.name)
+    if should_make_composed:
+        composed_im.save(composed_png.name)
 
-    gallery_im.save(gallery_png.name)
+        if config["composed_output_path"]:
+            composed_im.save(config["composed_output_path"])
+        else:
+            print(f"Temporary composed image: {composed_png.name}")
+            input("Press Enter to exit...")
 
-    if config["gallery_output_path"]:
-        gallery_im.save(config["gallery_output_path"])
-    else:
-        print(f"Temporary gallery image: {gallery_png.name}")
-        input("Press Enter to exit...")
-
-    gallery_im.close()
+        composed_im.close()
 
 
 def get_params(config_params, params_path):
@@ -387,7 +394,8 @@ def main():
     )
     args_parser.add_argument("-p", "--params", help="customs JSON params file")
     args_parser.add_argument("-g", "--generator", help="model generator's YAML file")
-    args_parser.add_argument("-o", "--output", help="gallery PNG image output")
+    args_parser.add_argument("-c", "--composed-output", help="composed PNG image output")
+    args_parser.add_argument("-d", "--directory-output", type=pathlib.Path, help="individual PNG images output directory")
     args_parser.add_argument(
         "--show-progress",
         action=argparse.BooleanOptionalAction,
@@ -405,7 +413,7 @@ def main():
     args_parser.add_argument("--width", type=int, default=300, help="sub-image width")
     args_parser.add_argument("--height", type=int, default=300, help="sub-image height")
     args_parser.add_argument(
-        "--cols", type=int, default=6, help="gallery columns count"
+        "--cols", type=int, default=6, help="composed image columns count"
     )
     args_parser.add_argument(
         "--pcb-shape",
@@ -444,14 +452,15 @@ def main():
     args = args_parser.parse_args()
 
     config["show_progress"] = args.show_progress
-    config["gallery_output_path"] = args.output
+    config["composed_output_path"] = args.composed_output
+    config["directory_output_path"] = args.directory_output
     config["footprints_path"] = args.footprints
     config["models_path"] = args.models
     config["font_path"] = args.font_file
     config["font_size"] = args.font_size
     config["img_w"] = args.width
     config["img_h"] = args.height
-    config["gallery_cols"] = args.cols
+    config["composed_cols"] = args.cols
     config["pcb_shape"] = args.pcb_shape
     config["pcb_size"] = args.pcb_size
     config["pcb_zoom"] = args.zoom
@@ -461,6 +470,11 @@ def main():
     config["only_with_model"] = args.with_model
     config["raytrace"] = args.raytrace
     config["viewer"] = args.viewer
+
+    if config["directory_output_path"] and not config["directory_output_path"].is_dir():
+        raise ValueError(
+            f"Directory output argument is not an existing directory: {config['directory_output_path']}"
+        )
 
     params = {}
     if args.params:
@@ -475,18 +489,18 @@ def main():
         footprints.sort(key=lambda f: f.pathlib_entry)
 
     footprint_png = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
-    gallery_png = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
+    composed_png = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
     pcb_file = tempfile.NamedTemporaryFile(suffix=".kicad_pcb", delete=False)
     pcb_file.close()
 
     try:
-        make_gallery(config, footprints, footprint_png, gallery_png, pcb_file)
+        make_gallery(config, footprints, footprint_png, composed_png, pcb_file)
     finally:
         footprint_png.close()
-        gallery_png.close()
+        composed_png.close()
         pcb_file.close()
         os.unlink(footprint_png.name)
-        os.unlink(gallery_png.name)
+        os.unlink(composed_png.name)
         os.unlink(pcb_file.name)
 
 
