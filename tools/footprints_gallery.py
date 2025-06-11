@@ -55,7 +55,7 @@ BLANK_PCB = """
 class Footprint:
     def __init__(self, entry, params):
         self.pathlib_entry = entry
-        self.text = None
+        self._text = None
         self.model = None
         self.params = params.get(entry.name, {})
 
@@ -71,17 +71,28 @@ class Footprint:
         else:
             return self.pathlib_entry.name.removesuffix(".kicad_mod")
 
-    def load(self, config):
+    def get_text(self, config):
+        return self._text + self._make_edge_cuts(config) + b")\n"
+
+    def get_size(self, config):
+        if config["pcb_shape"] == "circle":
+            return math.sqrt((self.w / 2) ** 2 + (self.h / 2) ** 2) * 2
+        elif config["pcb_shape"] == "rect":
+            return max(self.w, self.h)
+        else:
+            raise ValueError(f"Invalid PCB shape: {config['pcb_shape']}")
+
+    def load(self):
         footprint_file = open(self.pathlib_entry.absolute(), "rb")
         element_re = re.compile(r"(\t*)\(([^\n ]+) *(.*)")
 
-        self.text = b""
+        self._text = b""
 
         context = ""
-        min_x = 0
-        min_y = 0
-        max_x = 0
-        max_y = 0
+        self.min_x = float("inf")
+        self.min_y = float("inf")
+        self.max_x = float("-inf")
+        self.max_y = float("-inf")
 
         while True:
             raw_line = footprint_file.readline()
@@ -90,8 +101,10 @@ class Footprint:
 
             line = raw_line.decode().rstrip()
             if line[0] == ")":
-                self.text += self._make_edge_cuts(config, min_x, min_y, max_x, max_y)
-            self.text += b"\t" + raw_line
+                raw_line = footprint_file.readline()
+                assert not raw_line
+                break
+            self._text += b"\t" + raw_line
 
             element_match = element_re.match(line)
             if not element_match:
@@ -104,7 +117,7 @@ class Footprint:
             if indentation == 1:
                 context = element_name
                 if element_name == "property":
-                    self.text += b"\t\t(hide yes)\n"
+                    self._text += b"\t\t(hide yes)\n"
                 elif element_name == "model":
                     self.model = element_attribs[1:-1]
             elif indentation == 2:
@@ -112,12 +125,15 @@ class Footprint:
                     if element_name in ["start", "end"]:
                         assert element_attribs.endswith(")")
                         x, y = [float(n) for n in element_attribs[:-1].split()]
-                        min_x = min(min_x, x)
-                        min_y = min(min_y, y)
-                        max_x = max(max_x, x)
-                        max_y = max(max_y, y)
+                        self.min_x = min(self.min_x, x)
+                        self.min_y = min(self.min_y, y)
+                        self.max_x = max(self.max_x, x)
+                        self.max_y = max(self.max_y, y)
 
         footprint_file.close()
+
+        self.w = self.max_x - self.min_x
+        self.h = self.max_y - self.min_y
 
     def has_model(self, config):
         if not self.model:
@@ -128,48 +144,47 @@ class Footprint:
         models_pathlib = pathlib.Path(models_path)
         return models_pathlib.exists()
 
-    def _make_edge_cuts(self, config, min_x, min_y, max_x, max_y):
-        w = max_x - min_x
-        h = max_y - min_y
-        mid_x = min_x + w / 2
-        mid_y = min_y + h / 2
-        pcb_size = config["pcb_size"]
+    def _make_edge_cuts(self, config):
+        mid_x = self.min_x + self.w / 2
+        mid_y = self.min_y + self.h / 2
 
         if config["pcb_shape"] == "circle":
-            if pcb_size is not None:
-                r = pcb_size / 2
+            if config["pcb_size"] == "auto":
+                r = self.get_size(config) / 2
             else:
-                r = math.sqrt((w / 2) ** 2 + (h / 2) ** 2)
+                r = config["pcb_size"] / 2
 
-            fp_rect = (
-                f"\t(fp_circle\n"
-                f"\t\t(center {mid_x} {mid_y})\n"
-                f"\t\t(end {mid_x - r} {mid_y})\n"
-                f"\t\t(fill no)\n"
-                f'\t\t(layer "Edge.Cuts")\n'
-                f"\t)\n"
+            text = (
+                f"\t\t(fp_circle\n"
+                f"\t\t\t(center {mid_x} {mid_y})\n"
+                f"\t\t\t(end {mid_x - r} {mid_y})\n"
+                f"\t\t\t(fill no)\n"
+                f'\t\t\t(layer "Edge.Cuts")\n'
+                f"\t\t)\n"
             )
         elif config["pcb_shape"] == "rect":
-            if pcb_size is None:
-                pcb_size = max(w, h)
+            if config["pcb_size"] == "auto":
+                d = self.get_size(config)
+            else:
+                d = config["pcb_size"]
 
-            x0 = mid_x - pcb_size / 2
-            x1 = mid_x + pcb_size / 2
-            y0 = mid_y - pcb_size / 2
-            y1 = mid_y + pcb_size / 2
+            x0 = mid_x - d / 2
+            x1 = mid_x + d / 2
+            y0 = mid_y - d / 2
+            y1 = mid_y + d / 2
 
-            fp_rect = (
-                f"\t(fp_rect\n"
-                f"\t\t(start {x0} {y0})\n"
-                f"\t\t(end {x1} {y1})\n"
-                f"\t\t(fill no)\n"
-                f'\t\t(layer "Edge.Cuts")\n'
-                f"\t)\n"
+            text = (
+                f"\t\t(fp_rect\n"
+                f"\t\t\t(start {x0} {y0})\n"
+                f"\t\t\t(end {x1} {y1})\n"
+                f"\t\t\t(fill no)\n"
+                f'\t\t\t(layer "Edge.Cuts")\n'
+                f"\t\t)\n"
             )
         else:
             raise ValueError(f"Invalid PCB shape: {config['pcb_shape']}")
 
-        return fp_rect.encode()
+        return text.encode()
 
 
 def get_footprints(config, params, footprint_paths):
@@ -187,13 +202,13 @@ def get_footprints(config, params, footprint_paths):
                 if not dir_entry.name.endswith(".kicad_mod"):
                     continue
                 footprint = Footprint(dir_entry, params)
-                footprint.load(config)
+                footprint.load()
                 dir_footprints.append(footprint)
             dir_footprints.sort(key=lambda f: f.pathlib_entry.absolute().parts[-2:])
             footprints += dir_footprints
         elif footprint_path.is_file():
             footprint = Footprint(footprint_path, params)
-            footprint.load(config)
+            footprint.load()
             footprints.append(footprint)
 
     return footprints
@@ -270,7 +285,7 @@ def get_footprints_from_model_generator(
             continue
 
         footprint = Footprint(footprint_pathlib, params)
-        footprint.load(config)
+        footprint.load()
         footprints.append(footprint)
 
     return footprints
@@ -332,7 +347,7 @@ def make_gallery_page(
     for footprint_index, footprint in enumerate(footprints_chunk):
         with open(pcb_file.name, "wb") as f:
             f.write(BLANK_PCB.encode())
-            f.write(footprint.text)
+            f.write(footprint.get_text(config))
             f.write(b")\n")
 
         kicad_cli_args = [
@@ -495,7 +510,9 @@ def main():
         help="PCB shape type",
     )
     args_parser.add_argument(
-        "--pcb-size", type=float, help="PCB size/diameter (or automatic)"
+        "--pcb-size",
+        default="auto",
+        help="PCB size, 'auto', or 'max'",
     )
     args_parser.add_argument(
         "--zoom", type=float, default="0.95", help="camera zoom amount"
@@ -557,6 +574,9 @@ def main():
 
     config["im_font"] = ImageFont.truetype(config["font_path"], config["font_size"])
 
+    if config["pcb_size"] not in ["auto", "max"]:
+        config["pcb_size"] = float(config["pcb_size"])
+
     params = {}
     if args.params:
         get_params(params, args.params)
@@ -578,6 +598,12 @@ def main():
     if not config["max_per_page"]:
         config["max_per_page"] = len(footprints)
 
+    if config["pcb_size"] == "max":
+        max_size = 0
+        for footprint in footprints:
+            max_size = max(max_size, footprint.get_size(config))
+        config["pcb_size"] = max_size
+
     footprint_png = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
     composed_png = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
     pcb_file = tempfile.NamedTemporaryFile(suffix=".kicad_pcb", delete=False)
@@ -585,6 +611,8 @@ def main():
 
     try:
         make_gallery(config, footprints, footprint_png, composed_png, pcb_file)
+    except KeyboardInterrupt:
+        print()
     finally:
         footprint_png.close()
         composed_png.close()
