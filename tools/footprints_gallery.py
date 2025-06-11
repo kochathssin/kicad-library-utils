@@ -258,38 +258,60 @@ def get_footprints_from_model_generator(config, params, generator_path):
     return footprints
 
 
-def make_gallery(config, footprints, footprint_png, composed_png, pcb_file):
-    if not footprints:
-        print("Warning: No valid footprints found")
-        return
+def draw_footprint_title(config, footprint, footprint_im):
+    line_max = 25
+    lines_max = 2
+    stroke = 4
 
-    title_lines_max = 2
-    title_stroke = 4
-    title_im_font = ImageFont.truetype(config["font_path"], config["font_size"])
+    title = footprint.get_title().split("\n")
+    lines = []
 
-    should_make_composed = (
-        config["viewer"] or
-        config["composed_output_path"] or
-        not config["directory_output_path"]
-    )
+    for line_index, line in enumerate(title):
+        while line:
+            lines.append(line[:line_max])
+            line = line[line_max:]
 
-    if should_make_composed:
-        composed_cols = min(config["composed_cols"], len(footprints))
-        composed_rows = (
-            len(footprints) // composed_cols + 1
-            if len(footprints) % composed_cols
-            else len(footprints) // composed_cols
+    if len(lines) > lines_max:
+        lines[lines_max - 1] = lines[lines_max - 1][:-1] + "…"
+    lines = lines[:lines_max]
+
+    footprint_im_draw = ImageDraw.Draw(footprint_im)
+
+    for line_index, line in enumerate(lines):
+        line_y = int(
+            footprint_im.size[1] * 0.95
+            - (lines_max - 1 - line_index) * config["font_size"]
         )
-        composed_im = None
-        img_w = -1
-        img_h = -1
+        footprint_im_draw.text(
+            (footprint_im.size[0] / 2, line_y),
+            line,
+            anchor="ms",
+            font=config["im_font"],
+            fill=(255, 255, 255),
+            stroke_width=stroke,
+            stroke_fill=(0, 0, 0),
+        )
 
-    for footprint_index, footprint in enumerate(footprints):
-        if config["show_progress"]:
-            print(
-                f"[{footprint_index + 1}/{len(footprints)}] {footprint.get_filename()}"
-            )
 
+def make_gallery_page(
+    config, footprints, footprints_offset, footprint_png, composed_png, pcb_file
+):
+    assert footprints
+    footprints_chunk = footprints[
+        footprints_offset : footprints_offset + config["max_per_page"]
+    ]
+    assert footprints_chunk
+    page_index = footprints_offset // config["max_per_page"]
+
+    composed_cols = min(config["composed_cols"], len(footprints_chunk))
+    composed_rows = (
+        len(footprints_chunk) // composed_cols + 1
+        if len(footprints_chunk) % composed_cols
+        else len(footprints_chunk) // composed_cols
+    )
+    composed_im = None
+
+    for footprint_index, footprint in enumerate(footprints_chunk):
         with open(pcb_file.name, "wb") as f:
             f.write(BLANK_PCB.encode())
             f.write(footprint.text)
@@ -318,54 +340,77 @@ def make_gallery(config, footprints, footprint_png, composed_png, pcb_file):
         subprocess.run(kicad_cli_args, capture_output=True)
 
         footprint_im = Image.open(footprint_png.name)
-        img_w, img_h = footprint_im.size
+        draw_footprint_title(config, footprint, footprint_im)
 
-        if should_make_composed and not composed_im:
-            composed_im = Image.new("RGBA", (img_w * composed_cols, img_h * composed_rows))
-            composed_im.save(composed_png.name)
-            if config["viewer"]:
-                subprocess.Popen([config["viewer"], composed_png.name])
-
-        footprint_im_draw = ImageDraw.Draw(footprint_im)
-        title_lines = footprint.get_title().split("\n")
-        for title_line_index, title_line in enumerate(title_lines[:title_lines_max]):
-            title_line_y = int(
-                img_h * 0.95
-                - (title_lines_max - 1 - title_line_index) * config["font_size"]
-            )
-            footprint_im_draw.text(
-                (img_w / 2, title_line_y),
-                title_line,
-                anchor="ms",
-                font=title_im_font,
-                fill=(255, 255, 255),
-                stroke_width=title_stroke,
-                stroke_fill=(0, 0, 0),
-            )
-
-        if should_make_composed:
-            col = footprint_index % composed_cols
-            row = footprint_index // composed_cols
-            composed_im.paste(footprint_im, [img_w * col, img_h * row])
-
-            if config["viewer"] and footprint_index and footprint_index % 3 == 0:
+        if config["should_make_composed"]:
+            if not composed_im:
+                composed_im = Image.new(
+                    "RGBA",
+                    (
+                        footprint_im.size[0] * composed_cols,
+                        footprint_im.size[1] * composed_rows,
+                    ),
+                )
                 composed_im.save(composed_png.name)
 
+            col = footprint_index % composed_cols
+            row = footprint_index // composed_cols
+            composed_im.paste(
+                footprint_im, [footprint_im.size[0] * col, footprint_im.size[1] * row]
+            )
+
+            if config["viewer"]:
+                if footprint_index % 3 == 0:
+                    composed_im.save(composed_png.name)
+
+                if page_index == 0 and footprint_index == 0:
+                    subprocess.Popen([config["viewer"], composed_png.name])
+
         if config["directory_output_path"]:
-            footprint_im.save(config["directory_output_path"] / f"{footprint.get_title()}.png")
+            footprint_im.save(
+                config["directory_output_path"] / f"{footprint.get_title()}.png"
+            )
 
         footprint_im.close()
 
-    if should_make_composed:
+        if config["show_progress"]:
+            print(
+                f"[{footprint_index + footprints_offset + 1}/{len(footprints)}] {footprint.get_filename()}"
+            )
+
+        footprint_index += 1
+
+    if config["should_make_composed"]:
         composed_im.save(composed_png.name)
 
         if config["composed_output_path"]:
-            composed_im.save(config["composed_output_path"])
-        else:
-            print(f"Temporary composed image: {composed_png.name}")
-            input("Press Enter to exit...")
+            path = config["composed_output_path"]
+            try:
+                path = path % (page_index + 1)
+            except TypeError:
+                pass
+            composed_im.save(path)
 
         composed_im.close()
+
+
+def make_gallery(config, footprints, footprint_png, composed_png, pcb_file):
+    if not footprints:
+        print("Warning: No footprints found")
+        return
+
+    footprints_offset = 0
+
+    while footprints_offset < len(footprints):
+        make_gallery_page(
+            config, footprints, footprints_offset, footprint_png, composed_png, pcb_file
+        )
+        footprints_offset += config["max_per_page"]
+
+    if config["should_make_composed"]:
+        if not config["composed_output_path"]:
+            print(f"Temporary composed image: {composed_png.name}")
+            input("Press Enter to exit...")
 
 
 def get_params(config_params, params_path):
@@ -394,8 +439,15 @@ def main():
     )
     args_parser.add_argument("-p", "--params", help="customs JSON params file")
     args_parser.add_argument("-g", "--generator", help="model generator's YAML file")
-    args_parser.add_argument("-c", "--composed-output", help="composed PNG image output")
-    args_parser.add_argument("-d", "--directory-output", type=pathlib.Path, help="individual PNG images output directory")
+    args_parser.add_argument(
+        "-c", "--composed-output", help="composed PNG image output"
+    )
+    args_parser.add_argument(
+        "-d",
+        "--directory-output",
+        type=pathlib.Path,
+        help="individual PNG images output directory",
+    )
     args_parser.add_argument(
         "--show-progress",
         action=argparse.BooleanOptionalAction,
@@ -412,6 +464,9 @@ def main():
     args_parser.add_argument("--font-size", type=float, default="20", help="font size")
     args_parser.add_argument("--width", type=int, default=300, help="sub-image width")
     args_parser.add_argument("--height", type=int, default=300, help="sub-image height")
+    args_parser.add_argument(
+        "--max-per-page", type=int, help="maximum footprints per page"
+    )
     args_parser.add_argument(
         "--cols", type=int, default=6, help="composed image columns count"
     )
@@ -460,6 +515,7 @@ def main():
     config["font_size"] = args.font_size
     config["img_w"] = args.width
     config["img_h"] = args.height
+    config["max_per_page"] = args.max_per_page
     config["composed_cols"] = args.cols
     config["pcb_shape"] = args.pcb_shape
     config["pcb_size"] = args.pcb_size
@@ -476,6 +532,14 @@ def main():
             f"Directory output argument is not an existing directory: {config['directory_output_path']}"
         )
 
+    config["should_make_composed"] = (
+        config["viewer"]
+        or config["composed_output_path"]
+        or not config["directory_output_path"]
+    )
+
+    config["im_font"] = ImageFont.truetype(config["font_path"], config["font_size"])
+
     params = {}
     if args.params:
         get_params(params, args.params)
@@ -487,6 +551,9 @@ def main():
         if config["only_with_model"]:
             footprints = list(filter(lambda f: f.has_model(config), footprints))
         footprints.sort(key=lambda f: f.pathlib_entry)
+
+    if not config["max_per_page"]:
+        config["max_per_page"] = len(footprints)
 
     footprint_png = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
     composed_png = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
