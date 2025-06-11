@@ -120,6 +120,9 @@ class Footprint:
         footprint_file.close()
 
     def has_model(self, config):
+        if not self.model:
+            return False
+
         models_path_re = re.compile(r"\${KICAD[\d]+_3DMODEL_DIR}")
         models_path = models_path_re.sub(config["models_path"], self.model)
         models_pathlib = pathlib.Path(models_path)
@@ -169,27 +172,40 @@ class Footprint:
         return fp_rect.encode()
 
 
-def get_footprints_from_footprints_dir(config, params):
-    footprints_dir = pathlib.Path(config["footprints_path"])
-
-    if not footprints_dir.is_dir():
-        raise ValueError(
-            f"Footprints argument is not a directory: {config['footprints_path']}"
-        )
-
+def get_footprints(config, params, footprint_paths):
     footprints = []
 
-    for dir_entry in footprints_dir.iterdir():
-        if not dir_entry.name.endswith(".kicad_mod"):
-            continue
-        footprint = Footprint(dir_entry, params)
-        footprint.load(config)
-        footprints.append(footprint)
+    for footprint_path in footprint_paths:
+        footprint_path = pathlib.Path(footprint_path)
+
+        if not footprint_path.exists():
+            raise ValueError(f"Footprint doesn't exist: {footprint_path}")
+
+        if footprint_path.is_dir():
+            dir_footprints = []
+            for dir_entry in footprint_path.iterdir():
+                if not dir_entry.name.endswith(".kicad_mod"):
+                    continue
+                footprint = Footprint(dir_entry, params)
+                footprint.load(config)
+                dir_footprints.append(footprint)
+            dir_footprints.sort(key=lambda f: f.pathlib_entry.absolute().parts[-2:])
+            footprints += dir_footprints
+        elif footprint_path.is_file():
+            footprint = Footprint(footprint_path, params)
+            footprint.load(config)
+            footprints.append(footprint)
 
     return footprints
 
 
-def get_footprints_from_model_generator(config, params, generator_path):
+def get_footprints_from_model_generator(
+    config, params, generator_path, footprints_path
+):
+    footprints_path = pathlib.Path(footprints_path)
+    if not footprints_path.is_dir():
+        raise ValueError(f"Footprints path must be a directory: {footprints_path}")
+
     generator_file = open(generator_path)
 
     model = None
@@ -243,12 +259,14 @@ def get_footprints_from_model_generator(config, params, generator_path):
 
         assert m["destination_dir"].endswith(".3dshapes")
         footprint_dirname = m["destination_dir"].removesuffix(".3dshapes") + ".pretty"
-        footprint_pathlib = pathlib.Path(
-            f"{config['footprints_path']}/{footprint_dirname}/{model['title']}.kicad_mod"
+        footprint_pathlib = (
+            pathlib.Path(footprints_path)
+            / footprint_dirname
+            / f"{model['title']}.kicad_mod"
         )
 
         if not footprint_pathlib.is_file():
-            print(f"Warning: Missing footprint: {model['title']}")
+            print(f"Warning: Missing footprint: {footprint_pathlib}")
             continue
 
         footprint = Footprint(footprint_pathlib, params)
@@ -337,7 +355,9 @@ def make_gallery_page(
         ]
         if config["raytrace"]:
             kicad_cli_args.append("--floor")
-        subprocess.run(kicad_cli_args, capture_output=True)
+        render_process_output = subprocess.run(kicad_cli_args, capture_output=True)
+        if render_process_output.returncode != 0:
+            raise ValueError(f"Can't render footprint: {footprint.get_filename()}")
 
         footprint_im = Image.open(footprint_png.name)
         draw_footprint_title(config, footprint, footprint_im)
@@ -434,9 +454,7 @@ def main():
     config = {}
 
     args_parser = argparse.ArgumentParser()
-    args_parser.add_argument(
-        "-f", "--footprints", help="footprints directory", required=True
-    )
+    args_parser.add_argument("footprint", help="footprint file or directory", nargs="+")
     args_parser.add_argument("-p", "--params", help="customs JSON params file")
     args_parser.add_argument("-g", "--generator", help="model generator's YAML file")
     args_parser.add_argument(
@@ -509,7 +527,6 @@ def main():
     config["show_progress"] = args.show_progress
     config["composed_output_path"] = args.composed_output
     config["directory_output_path"] = args.directory_output
-    config["footprints_path"] = args.footprints
     config["models_path"] = args.models
     config["font_path"] = args.font_file
     config["font_size"] = args.font_size
@@ -545,12 +562,18 @@ def main():
         get_params(params, args.params)
 
     if args.generator:
-        footprints = get_footprints_from_model_generator(config, params, args.generator)
+        if len(args.footprint) != 1:
+            raise ValueError(
+                f"Only one footprint directory can be used: {config['directory_output_path']}"
+            )
+
+        footprints = get_footprints_from_model_generator(
+            config, params, args.generator, args.footprint[0]
+        )
     else:
-        footprints = get_footprints_from_footprints_dir(config, params)
+        footprints = get_footprints(config, params, args.footprint)
         if config["only_with_model"]:
             footprints = list(filter(lambda f: f.has_model(config), footprints))
-        footprints.sort(key=lambda f: f.pathlib_entry)
 
     if not config["max_per_page"]:
         config["max_per_page"] = len(footprints)
