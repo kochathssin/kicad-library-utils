@@ -89,6 +89,7 @@ class Footprint:
         self._text = b""
 
         context = ""
+        pad = {}
         self.min_x = float("inf")
         self.min_y = float("inf")
         self.max_x = float("-inf")
@@ -120,6 +121,8 @@ class Footprint:
                     self._text += b"\t\t(hide yes)\n"
                 elif element_name == "model":
                     self.model = element_attribs[1:-1]
+                elif element_name == "pad":
+                    pad = {}
             elif indentation == 2:
                 if context in ["fp_line", "fp_rect"]:
                     if element_name in ["start", "end"]:
@@ -129,6 +132,18 @@ class Footprint:
                         self.min_y = min(self.min_y, y)
                         self.max_x = max(self.max_x, x)
                         self.max_y = max(self.max_y, y)
+                elif context == "pad":
+                    if element_name == "at":
+                        pad["x"], pad["y"] = [float(n) for n in element_attribs[:-1].split()[:2]]
+                    elif element_name == "size":
+                        pad["w"], pad["h"] = [float(n) for n in element_attribs[:-1].split()]
+
+                    if "x" in pad and "w" in pad:
+                        self.min_x = min(self.min_x, pad["x"] - pad["w"] / 2)
+                        self.min_y = min(self.min_y, pad["y"] - pad["h"] / 2)
+                        self.max_x = max(self.max_x, pad["x"] + pad["w"] / 2)
+                        self.max_y = max(self.max_y, pad["y"] + pad["h"] / 2)
+                        pad={}
 
         footprint_file.close()
 
