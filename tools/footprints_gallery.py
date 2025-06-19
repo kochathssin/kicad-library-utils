@@ -134,16 +134,20 @@ class Footprint:
                         self.max_y = max(self.max_y, y)
                 elif context == "pad":
                     if element_name == "at":
-                        pad["x"], pad["y"] = [float(n) for n in element_attribs[:-1].split()[:2]]
+                        pad["x"], pad["y"] = [
+                            float(n) for n in element_attribs[:-1].split()[:2]
+                        ]
                     elif element_name == "size":
-                        pad["w"], pad["h"] = [float(n) for n in element_attribs[:-1].split()]
+                        pad["w"], pad["h"] = [
+                            float(n) for n in element_attribs[:-1].split()
+                        ]
 
                     if "x" in pad and "w" in pad:
                         self.min_x = min(self.min_x, pad["x"] - pad["w"] / 2)
                         self.min_y = min(self.min_y, pad["y"] - pad["h"] / 2)
                         self.max_x = max(self.max_x, pad["x"] + pad["w"] / 2)
                         self.max_y = max(self.max_y, pad["y"] + pad["h"] / 2)
-                        pad={}
+                        pad = {}
 
         footprint_file.close()
 
