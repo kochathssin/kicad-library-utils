@@ -6,6 +6,8 @@ import os
 import pathlib
 import sys
 
+print("TODO: Fix making directories error when there is a file in the mkdir path")
+
 
 def load_step_file(path):
     import cadquery as cq
@@ -125,7 +127,7 @@ def _get_repo_diff_change(repo, repo_diff, temp_dir_prefix, epsilon, diff_dir_pa
         return 0
 
 
-def get_repo_changes(file_paths, repo_dir_path, epsilon, diff_dir_path):
+def get_repo_changes(globs, repo_dir_path, epsilon, diff_dir_path):
     import git
     import tempfile
 
@@ -144,26 +146,36 @@ def get_repo_changes(file_paths, repo_dir_path, epsilon, diff_dir_path):
     temp_dir_prefix = f"{temp_dir.name}{os.sep}"
 
     repo_diffs = repo.index.diff(None)
+    repo_entries = list(map(lambda e: e[0], repo.index.entries))
+    repo_path_entries = list(map(lambda e: pathlib.Path(e[0]), repo.index.entries))
 
-    if file_paths:
-        for file_path in file_paths:
-            print_file(file_path)
+    if globs:
+        for glob in globs:
+            step_paths = filter(lambda e: e.full_match(glob), repo_path_entries)
+            step_paths = list(step_paths)
 
-            if (file_path, 0) not in repo.index.entries:
-                print("Not in repository")
-                errors_count += 1
-                continue
+            if not step_paths:
+                step_paths = [glob]
 
-            repo_diff = list(filter(lambda d: d.a_blob.path == file_path, repo_diffs))
-            if not repo_diff:
-                print("OK")
-                continue
+            for step_path in step_paths:
+                step_path = str(step_path)
+                print_file(step_path)
 
-            assert(len(repo_diff) == 1)
-            repo_diff = repo_diff[0]
+                if step_path not in repo_entries:
+                    print("Not in repository")
+                    errors_count += 1
+                    continue
 
-            status = _get_repo_diff_change(repo, repo_diff, temp_dir_prefix, epsilon, diff_dir_path)
-            errors_count += status
+                repo_diff = list(filter(lambda d: d.a_blob.path == step_path, repo_diffs))
+                if not repo_diff:
+                    print("OK")
+                    continue
+
+                assert(len(repo_diff) == 1)
+                repo_diff = repo_diff[0]
+
+                status = _get_repo_diff_change(repo, repo_diff, temp_dir_prefix, epsilon, diff_dir_path)
+                errors_count += status
     else:
         for repo_diff in repo_diffs:
             step_blob = repo_diff.a_blob
