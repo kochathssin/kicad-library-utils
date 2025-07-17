@@ -1,14 +1,15 @@
 #! /usr/bin/env python
 
 import argparse
-import logging
 import os
 import pathlib
 import sys
+import tempfile
 
 
 def load_step_file(path):
     import cadquery as cq
+
     try:
         model = cq.importers.importStep(str(path))
         return model
@@ -68,7 +69,7 @@ def save_step_diff(step_diff, output_file_path):
     output_file_path = pathlib.Path(output_file_path)
 
     if output_file_path.is_dir():
-        print(f"Can't overwrite a directory: {output_file_path}")
+        print(f"Can't overwrite directory: {output_file_path}")
         return
 
     try:
@@ -86,10 +87,17 @@ def save_step_diff(step_diff, output_file_path):
         print(f"Write permission denied: {output_file_path}")
         return
 
+    # Note: cadquery is imported here because importing it slow and
+    # should only be done if necessary:
     import cadquery as cq
+
     assembly = cq.Assembly()
-    assembly = assembly.add(step_diff["model_added"], name="added", color=cq.Color(0.0, 0.5, 0.0))
-    assembly = assembly.add(step_diff["model_removed"], name="removed", color=cq.Color(0.5, 0.0, 0.0))
+    assembly = assembly.add(
+        step_diff["model_added"], name="added", color=cq.Color(0.0, 0.5, 0.0)
+    )
+    assembly = assembly.add(
+        step_diff["model_removed"], name="removed", color=cq.Color(0.5, 0.0, 0.0)
+    )
     assembly.export(str(output_file_path), "STEP")
 
 
@@ -98,10 +106,10 @@ def _print_file(name):
 
 
 def _print_changed(step_diff):
-    print(f"CHANGED ({step_diff["changed_volume_proportion"] * 100:.2f}%)")
+    print(f"CHANGED ({step_diff['changed_volume_proportion'] * 100:.2f}%)")
 
 
-def _get_repo_diff_change(repo, repo_diff, temp_dir_prefix, epsilon, diff_dir_path):
+def _get_repo_diff_change(repo, repo_diff, temp_dir_prefix, epsilon, diff_out_path):
     step_blob = repo_diff.a_blob
     step_path = pathlib.Path(step_blob.path)
 
@@ -109,7 +117,7 @@ def _get_repo_diff_change(repo, repo_diff, temp_dir_prefix, epsilon, diff_dir_pa
         print("MISSING")
         return 1
 
-    assert(repo_diff.change_type == "M")
+    assert repo_diff.change_type == "M"
 
     repo.index.checkout(str(step_path), prefix=temp_dir_prefix)
 
@@ -121,17 +129,16 @@ def _get_repo_diff_change(repo, repo_diff, temp_dir_prefix, epsilon, diff_dir_pa
 
     if step_diff["changed_volume_proportion"] > epsilon:
         _print_changed(step_diff)
-        if diff_dir_path:
-            save_step_diff(step_diff, diff_dir_path / step_path)
+        if diff_out_path:
+            save_step_diff(step_diff, diff_out_path / step_path)
         return 1
     else:
         print("OK")
         return 0
 
 
-def get_repo_changes(globs, repo_dir_path, epsilon, diff_dir_path):
+def get_repo_changes(globs, repo_dir_path, epsilon, diff_out_path):
     import git
-    import tempfile
 
     errors_count = 0
 
@@ -141,7 +148,7 @@ def get_repo_changes(globs, repo_dir_path, epsilon, diff_dir_path):
         print(f"Repo path doesn't exist: {repo_dir_path}")
         return 1
     except git.exc.InvalidGitRepositoryError:
-        print(f"Repo path is not a git repositry: {repo_dir_path}")
+        print(f"Repo path is not a git repository: {repo_dir_path}")
         return 1
 
     temp_dir = tempfile.TemporaryDirectory(prefix="kicad-packages3D-")
@@ -165,7 +172,9 @@ def get_repo_changes(globs, repo_dir_path, epsilon, diff_dir_path):
 
         _print_file(step_path)
 
-        status = _get_repo_diff_change(repo, repo_diff, temp_dir_prefix, epsilon, diff_dir_path)
+        status = _get_repo_diff_change(
+            repo, repo_diff, temp_dir_prefix, epsilon, diff_out_path
+        )
         errors_count += status
 
     if errors_count:
@@ -175,7 +184,7 @@ def get_repo_changes(globs, repo_dir_path, epsilon, diff_dir_path):
         return 0
 
 
-def get_dir_pair_changes(old_dir, new_dir, epsilon, diff_dir_path):
+def get_dir_pair_changes(old_dir, new_dir, epsilon, diff_out_path):
     errors_count = 0
 
     for dir_path, dir_names, file_names in old_dir.walk():
@@ -201,8 +210,8 @@ def get_dir_pair_changes(old_dir, new_dir, epsilon, diff_dir_path):
             if step_diff["changed_volume_proportion"] > epsilon:
                 errors_count += 1
                 _print_changed(step_diff)
-                if diff_dir_path:
-                    save_step_diff(step_diff, pathlib.Path(diff_dir_path) / rel_path)
+                if diff_out_path:
+                    save_step_diff(step_diff, pathlib.Path(diff_out_path) / rel_path)
             else:
                 print("OK")
 
@@ -230,7 +239,7 @@ def get_file_pair_changes(old_file, new_file, epsilon, diff_file_path):
         return 0
 
 
-def get_pair_changes(paths, epsilon, diff_dir_path):
+def get_pair_changes(paths, epsilon, diff_out_path):
     if len(paths) < 2:
         print("Provide two paths")
         return 1
@@ -255,9 +264,9 @@ def get_pair_changes(paths, epsilon, diff_dir_path):
         return 1
 
     if old_path.is_dir():
-        return get_dir_pair_changes(old_path, new_path, epsilon, diff_dir_path)
+        return get_dir_pair_changes(old_path, new_path, epsilon, diff_out_path)
     else:
-        return get_file_pair_changes(old_path, new_path, epsilon, diff_dir_path)
+        return get_file_pair_changes(old_path, new_path, epsilon, diff_out_path)
 
 
 def main():
@@ -275,10 +284,7 @@ def main():
         default=0.001,
         help="volume change epsilon (default 0.001)",
     )
-    parser.add_argument(
-        "--diff",
-        help="diff output path"
-    )
+    parser.add_argument("--diff", help="diff output path")
 
     args = parser.parse_args()
     exit_status = 0
