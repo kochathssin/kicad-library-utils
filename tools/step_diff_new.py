@@ -6,8 +6,6 @@ import os
 import pathlib
 import sys
 
-print("TODO: Fix making directories error when there is a file in the mkdir path")
-
 
 def load_step_file(path):
     import cadquery as cq
@@ -73,22 +71,26 @@ def save_step_diff(step_diff, output_file_path):
         print(f"Can't overwrite a directory: {output_file_path}")
         return
 
-    output_file_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        output_file_path.parent.mkdir(parents=True, exist_ok=True)
+    except PermissionError:
+        print(f"Make directory permission denied: {output_file_path.parent}")
+        return
+    except (FileExistsError, NotADirectoryError):
+        print(f"Can't make directory: {output_file_path.parent}")
+        return
 
     try:
         output_file_path.touch()
-    except FileNotFoundError:
-        print(f"Parent directory doesn't exist: {output_file_path}")
-        return
     except PermissionError:
-        print(f"Permission denied when writing: {output_file_path}")
+        print(f"Write permission denied: {output_file_path}")
         return
 
     import cadquery as cq
     assembly = cq.Assembly()
     assembly = assembly.add(step_diff["model_added"], name="added", color=cq.Color(0.0, 0.5, 0.0))
     assembly = assembly.add(step_diff["model_removed"], name="removed", color=cq.Color(0.5, 0.0, 0.0))
-    assembly.save(str(output_file_path), "STEP")
+    assembly.export(str(output_file_path), "STEP")
 
 
 def _print_file(name):
@@ -229,7 +231,11 @@ def get_file_pair_changes(old_file, new_file, epsilon, diff_file_path):
 
 
 def get_pair_changes(paths, epsilon, diff_dir_path):
-    if len(paths) != 2:
+    if len(paths) < 2:
+        print("Provide two paths")
+        return 1
+
+    if len(paths) > 2:
         print("Provide only two paths")
         return 1
 
