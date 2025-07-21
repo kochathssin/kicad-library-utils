@@ -50,6 +50,8 @@ def get_step_diff(old_path, new_path):
     changed_volume_proportion = changed_volume / old_volume
 
     return {
+        "old_model": old_model,
+        "new_model": new_model,
         "model_added": model_added,
         "model_removed": model_removed,
         "old_volume": old_volume,
@@ -92,6 +94,12 @@ def save_step_diff(step_diff, output_file_path):
     import cadquery as cq
 
     assembly = cq.Assembly()
+    assembly = assembly.add(
+        step_diff["old_model"], name="old_model", color=cq.Color(0.1, 0.1, 0.1)
+    )
+    assembly = assembly.add(
+        step_diff["new_model"], name="new_model", color=cq.Color(0.0, 0.0, 0.5)
+    )
     assembly = assembly.add(
         step_diff["model_added"], name="added", color=cq.Color(0.0, 0.5, 0.0)
     )
