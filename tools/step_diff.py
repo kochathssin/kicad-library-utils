@@ -1,165 +1,309 @@
 #! /usr/bin/env python
 
 import argparse
-import logging
 import os
 import pathlib
 import sys
-
-import cadquery as cq
-
-sys.path.append(os.path.join(os.path.dirname(__file__), "."))
-
-from file_resolver import get_resolver
+import tempfile
 
 
-class StepDiffer:
+def load_step_file(path):
+    import cadquery as cq
 
-    epsilon: float
-    added_colour: cq.Color
-    removed_colour: cq.Color
-
-    def __init__(self, epsilon: float):
-        self.epsilon = epsilon
-        self.added_colour = cq.Color(0.0, 0.5, 0.0)
-        self.removed_colour = cq.Color(0.5, 0.0, 0.0)
-
-    def perform_diff(self, file1, file2):
-
-        def load_object(file):
-            if not os.path.exists(file):
-                return None, 0
-            else:
-                object = cq.importers.importStep(str(file))
-                return object, object.val().Volume()
-
-        object1, object1_volume = load_object(file1)
-        object2, object2_volume = load_object(file2)
-
-        if object1 is None:
-            # Addition (or None/None)
-            added_shape = object2
-            removed_shape = None
-        elif object2 is None:
-            # Deletion
-            added_shape = None
-            removed_shape = object1
-        else:
-            # Difference
-            added_shape = object2.cut(object1)
-            removed_shape = object1.cut(object2)
-
-        if added_shape is not None:
-            added_volume = added_shape.val().Volume()
-        else:
-            added_volume = 0
-
-        if removed_shape is not None:
-            removed_volume = removed_shape.val().Volume()
-        else:
-            removed_volume = 0
-
-        difference_volume = added_volume + removed_volume
-
-        logging.info(f"Object 1 volume: {object1_volume:.2f}")
-        logging.info(f"Object 2 volume: {object2_volume:.2f}")
-        logging.info(f"Added volume: {added_volume:.2f}")
-        logging.info(f"Removed volume: {removed_volume:.2f}")
-        logging.info(f"Difference volume: {difference_volume:.2f}")
-
-        if object1_volume > 1e-6:
-            diff_volume_proportion = difference_volume / object1_volume
-            logging.info(
-                f"Proportional difference: {100 * diff_volume_proportion:.2f}%"
-            )
-            significant_diff = diff_volume_proportion > self.epsilon
-        else:
-            logging.info("Proportional difference: Inf (added)")
-            significant_diff = difference_volume > 1e-6
-
-        assembly = None
-
-        if significant_diff:
-
-            assembly = (
-                cq.Assembly()
-                .add(added_shape, name="added", color=self.added_colour)
-                .add(removed_shape, name="removed", color=self.removed_colour)
-            )
-
-        return significant_diff, assembly
+    try:
+        model = cq.importers.importStep(str(path))
+        return model
+    except ValueError:
+        print(f"Can't load STEP file: {path}")
+        return None
 
 
-if __name__ == "__main__":
+def get_step_diff(old_path, new_path):
+    old_path = pathlib.Path(old_path)
+    new_path = pathlib.Path(new_path)
 
-    parser = argparse.ArgumentParser(description="Diff two STEP files")
-    parser.add_argument("-o", "--output", help="Output difference shape to file")
-    parser.add_argument(
-        "-v", "--verbose", action="count", default=0, help="Increase verbosity"
+    if not old_path.is_file():
+        print(f"Can't access file: {old_path}")
+        return
+
+    if not new_path.is_file():
+        print(f"Can't access file: {new_path}")
+        return
+
+    old_model = load_step_file(old_path)
+    new_model = load_step_file(new_path)
+
+    if not old_model or not new_model:
+        return
+
+    model_added = new_model.cut(old_model)
+    model_removed = old_model.cut(new_model)
+
+    old_volume = old_model.val().Volume()
+    new_volume = new_model.val().Volume()
+    added_volume = model_added.val().Volume()
+    removed_volume = model_removed.val().Volume()
+    changed_volume = added_volume + removed_volume
+
+    added_volume_proportion = added_volume / old_volume
+    removed_volume_proportion = removed_volume / old_volume
+    changed_volume_proportion = changed_volume / old_volume
+
+    return {
+        "old_model": old_model,
+        "new_model": new_model,
+        "model_added": model_added,
+        "model_removed": model_removed,
+        "old_volume": old_volume,
+        "new_volume": new_volume,
+        "added_volume": added_volume,
+        "removed_volume": removed_volume,
+        "changed_volume": changed_volume,
+        "added_volume_proportion": added_volume_proportion,
+        "removed_volume_proportion": removed_volume_proportion,
+        "changed_volume_proportion": changed_volume_proportion,
+    }
+
+
+def save_step_diff(step_diff, output_file_path):
+    print(f"Saving diff: {output_file_path}")
+
+    output_file_path = pathlib.Path(output_file_path)
+
+    if output_file_path.is_dir():
+        print(f"Can't overwrite directory: {output_file_path}")
+        return
+
+    try:
+        output_file_path.parent.mkdir(parents=True, exist_ok=True)
+    except PermissionError:
+        print(f"Make directory permission denied: {output_file_path.parent}")
+        return
+    except (FileExistsError, NotADirectoryError):
+        print(f"Can't make directory: {output_file_path.parent}")
+        return
+
+    try:
+        output_file_path.touch()
+    except PermissionError:
+        print(f"Write permission denied: {output_file_path}")
+        return
+
+    # Note: cadquery is imported here because importing it slow and
+    # should only be done if necessary:
+    import cadquery as cq
+
+    assembly = cq.Assembly()
+    assembly = assembly.add(
+        step_diff["old_model"], name="old_model", color=cq.Color(0.1, 0.1, 0.1)
     )
+    assembly = assembly.add(
+        step_diff["new_model"], name="new_model", color=cq.Color(0.0, 0.0, 0.5)
+    )
+    assembly = assembly.add(
+        step_diff["model_added"], name="added", color=cq.Color(0.0, 0.5, 0.0)
+    )
+    assembly = assembly.add(
+        step_diff["model_removed"], name="removed", color=cq.Color(0.5, 0.0, 0.0)
+    )
+    assembly.export(str(output_file_path), "STEP")
+
+
+def _print_file(name):
+    print(f"{name}: ", end="", flush=True)
+
+
+def _print_changed(step_diff):
+    print(f"CHANGED ({step_diff['changed_volume_proportion'] * 100:.2f}%)")
+
+
+def _get_repo_diff_change(repo, repo_diff, temp_dir_prefix, epsilon, diff_out_path):
+    step_blob = repo_diff.a_blob
+    step_path = pathlib.Path(step_blob.path)
+
+    if repo_diff.change_type == "D":
+        print("MISSING")
+        return 1
+
+    assert repo_diff.change_type == "M"
+
+    repo.index.checkout(str(step_path), prefix=temp_dir_prefix)
+
+    old_step_path = temp_dir_prefix / step_path
+    new_step_path = step_blob.abspath
+    step_diff = get_step_diff(old_step_path, new_step_path)
+    if not step_diff:
+        return 1
+
+    if step_diff["changed_volume_proportion"] > epsilon:
+        _print_changed(step_diff)
+        if diff_out_path:
+            save_step_diff(step_diff, diff_out_path / step_path)
+        return 1
+    else:
+        print("OK")
+        return 0
+
+
+def get_repo_changes(globs, repo_dir_path, epsilon, diff_out_path):
+    import git
+
+    errors_count = 0
+
+    try:
+        repo = git.Repo(repo_dir_path)
+    except git.NoSuchPathError:
+        print(f"Repo path doesn't exist: {repo_dir_path}")
+        return 1
+    except git.exc.InvalidGitRepositoryError:
+        print(f"Repo path is not a git repository: {repo_dir_path}")
+        return 1
+
+    temp_dir = tempfile.TemporaryDirectory(prefix="kicad-packages3D-")
+    temp_dir_prefix = f"{temp_dir.name}{os.sep}"
+
+    repo_diffs = repo.index.diff(None)
+
+    for repo_diff in repo_diffs:
+        step_path = pathlib.Path(repo_diff.a_blob.path)
+
+        if globs:
+            match = False
+
+            for glob in globs:
+                if step_path.full_match(glob):
+                    match = True
+                    break
+
+            if not match:
+                continue
+
+        _print_file(step_path)
+
+        status = _get_repo_diff_change(
+            repo, repo_diff, temp_dir_prefix, epsilon, diff_out_path
+        )
+        errors_count += status
+
+    if errors_count:
+        print(f"WARNING: {errors_count} changes or other errors")
+        return 1
+    else:
+        return 0
+
+
+def get_dir_pair_changes(old_dir, new_dir, epsilon, diff_out_path):
+    errors_count = 0
+
+    for dir_path, dir_names, file_names in old_dir.walk():
+        for file_name in file_names:
+            old_file_path = dir_path / file_name
+            if old_file_path.suffix != ".step":
+                continue
+
+            rel_path = old_file_path.relative_to(old_dir)
+            new_file_path = new_dir / rel_path
+
+            _print_file(rel_path)
+
+            if not new_file_path.exists():
+                errors_count += 1
+                print("MISSING")
+                continue
+
+            step_diff = get_step_diff(old_file_path, new_file_path)
+            if not step_diff:
+                errors_count += 1
+
+            if step_diff["changed_volume_proportion"] > epsilon:
+                errors_count += 1
+                _print_changed(step_diff)
+                if diff_out_path:
+                    save_step_diff(step_diff, pathlib.Path(diff_out_path) / rel_path)
+            else:
+                print("OK")
+
+    if errors_count:
+        print(f"WARNING: {errors_count} changes or other errors")
+        return 1
+    else:
+        return 0
+
+
+def get_file_pair_changes(old_file, new_file, epsilon, diff_file_path):
+    _print_file(new_file)
+
+    step_diff = get_step_diff(old_file, new_file)
+    if not step_diff:
+        return 1
+
+    if step_diff["changed_volume_proportion"] > epsilon:
+        _print_changed(step_diff)
+        if diff_file_path:
+            save_step_diff(step_diff, diff_file_path)
+        return 1
+    else:
+        print("OK")
+        return 0
+
+
+def get_pair_changes(paths, epsilon, diff_out_path):
+    if len(paths) < 2:
+        print("Provide two paths")
+        return 1
+
+    if len(paths) > 2:
+        print("Provide only two paths")
+        return 1
+
+    old_path = pathlib.Path(paths[0])
+    new_path = pathlib.Path(paths[1])
+
+    if not old_path.exists():
+        print(f"Path doesn't exist: {old_path}")
+        return 1
+
+    if not new_path.exists():
+        print(f"Path doesn't exist: {new_path}")
+        return 1
+
+    if old_path.is_dir() != new_path.is_dir():
+        print("Provide two file or two directories")
+        return 1
+
+    if old_path.is_dir():
+        return get_dir_pair_changes(old_path, new_path, epsilon, diff_out_path)
+    else:
+        return get_file_pair_changes(old_path, new_path, epsilon, diff_out_path)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="check STEP files for changes")
+    parser.add_argument("path", nargs="*", help="footprint file or directory")
     parser.add_argument(
-        "-z",
-        "--expect-zero",
-        action="store_true",
-        help="Expect zero difference (return code non-zero if not)",
+        "-R",
+        "--repo",
+        help="repository directory",
     )
     parser.add_argument(
         "-e",
         "--epsilon",
         type=float,
         default=0.001,
-        help="Volume epsilon for zero check (default 0.1%%)",
+        help="volume change epsilon (default 0.001)",
     )
-    parser.add_argument(
-        "-D",
-        "--ignore-deletions",
-        action="store_true",
-        help="Ignore files that appear to be deleted",
-    )
-
-    parser.add_argument("path1", help="First file or directory")
-    parser.add_argument(
-        "path2",
-        help="Second file or dir (dir uses all files and compares each against path1)",
-    )
+    parser.add_argument("--diff", help="diff output path")
 
     args = parser.parse_args()
+    exit_status = 0
 
-    if args.verbose > 0:
-        logging.basicConfig(level=logging.INFO)
-    elif args.verbose > 1:
-        logging.basicConfig(level=logging.DEBUG)
+    if args.repo:
+        exit_status = get_repo_changes(args.path, args.repo, args.epsilon, args.diff)
+    else:
+        exit_status = get_pair_changes(args.path, args.epsilon, args.diff)
 
-    def step_filter(file: pathlib.Path):
-        return file.endswith(".step")
+    return exit_status
 
-    file_resolver = get_resolver(args.path1, args.path2, file_filter=step_filter)
 
-    differ = StepDiffer(args.epsilon)
-
-    for resolved_pair in file_resolver.files:
-
-        if args.ignore_deletions and not resolved_pair.file2.is_file():
-            continue
-
-        logging.info(f"Comparing {resolved_pair.file1} and {resolved_pair.file2}")
-
-        significant_diff, diff_model = differ.perform_diff(
-            resolved_pair.file1, resolved_pair.file2
-        )
-
-        print(diff_model, args.output)
-
-        if args.output is not None and diff_model is not None:
-            out_filename = os.path.join(args.output, resolved_pair.name)
-            logging.info(f"Writing output to {out_filename}")
-
-            out_dir = os.path.dirname(out_filename)
-            os.makedirs(out_dir, exist_ok=True)
-
-            diff_model.save(out_filename, "STEP")
-
-        if args.expect_zero and significant_diff:
-            sys.exit(1)
-
-    sys.exit(0)
+if __name__ == "__main__":
+    sys.exit(main())
