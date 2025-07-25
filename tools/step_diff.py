@@ -309,8 +309,12 @@ def get_pair_changes(paths, epsilon, diff_out_path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="check STEP files for changes")
-    parser.add_argument("path", nargs="*", help="footprint file or directory")
+    parser = argparse.ArgumentParser(
+        description="Check STEP files for changes. You can provide 2 files, 2 directories, or a Git repository with the -R argument. When using the -R argument, glob patterns could be provided to check only any matching STEP files. The glob paths are relative to the repository path."
+    )
+    parser.add_argument(
+        "path", nargs="*", help="STEP file, directory, or glob (with -R)"
+    )
     parser.add_argument(
         "-R",
         "--repo",
@@ -323,7 +327,7 @@ def main():
         default=0,
         help="volume change epsilon (default 0)",
     )
-    parser.add_argument("--diff", help="diff output path")
+    parser.add_argument("--diff", help="diff output directory or file")
 
     args = parser.parse_args()
     exit_status = 0
