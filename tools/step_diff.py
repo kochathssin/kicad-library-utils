@@ -320,8 +320,8 @@ def main():
         "-e",
         "--epsilon",
         type=float,
-        default=0.001,
-        help="volume change epsilon (default 0.001)",
+        default=0,
+        help="volume change epsilon (default 0)",
     )
     parser.add_argument("--diff", help="diff output path")
 
