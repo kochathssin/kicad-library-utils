@@ -1,5 +1,12 @@
 #! /usr/bin/env python
 
+# Note: cadquery is not imported here, because importing it is slow
+# and this could be done just before the lines which make use of it.
+#
+# Note: git is not imported here, because it's an external library,
+# and this script could be used without it, if the Git functionality
+# is not used.
+
 import argparse
 import os
 import pathlib
@@ -50,6 +57,7 @@ def get_step_diff(old_path, new_path):
     changed_volume_proportion = changed_volume / old_volume
 
     return {
+        "model_name": old_path.stem,
         "old_model": old_model,
         "new_model": new_model,
         "model_added": model_added,
@@ -89,22 +97,39 @@ def save_step_diff(step_diff, output_file_path):
         print(f"Write permission denied: {output_file_path}")
         return
 
-    # Note: cadquery is imported here because importing it slow and
-    # should only be done if necessary:
     import cadquery as cq
 
-    assembly = cq.Assembly()
+    # Note: The colors here are have different values for each main
+    # color channel on purpose. If one color is [0.0, 0.0, 0.5], and
+    # another is [0.0, 0.5, 0.0], then KiCad draws those two color as
+    # if they are the same!
+
+    model_color = (0.0, 0.0, 0.5001)
+    model_color = cq.Color(*model_color)
+
+    added_color = (0.0, 0.5002, 0.0)
+    added_color = cq.Color(*added_color)
+
+    removed_color = (0.5003, 0.0, 0.0)
+    removed_color = cq.Color(*removed_color)
+
+    intersection = step_diff["old_model"].intersect(step_diff["new_model"])
+
+    assembly = cq.Assembly(name=step_diff["model_name"])
     assembly = assembly.add(
-        step_diff["old_model"], name="old_model", color=cq.Color(0.1, 0.1, 0.1)
+        intersection,
+        name="model",
+        color=model_color,
     )
     assembly = assembly.add(
-        step_diff["new_model"], name="new_model", color=cq.Color(0.0, 0.0, 0.5)
+        step_diff["model_added"],
+        name="added",
+        color=added_color,
     )
     assembly = assembly.add(
-        step_diff["model_added"], name="added", color=cq.Color(0.0, 0.5, 0.0)
-    )
-    assembly = assembly.add(
-        step_diff["model_removed"], name="removed", color=cq.Color(0.5, 0.0, 0.0)
+        step_diff["model_removed"],
+        name="removed",
+        color=removed_color,
     )
     assembly.export(str(output_file_path), "STEP")
 
@@ -186,7 +211,9 @@ def get_repo_changes(globs, repo_dir_path, epsilon, diff_out_path):
         errors_count += status
 
     if errors_count:
-        print(f"WARNING: {errors_count} changes or other errors")
+        print(
+            f"WARNING: {errors_count} {'error' if errors_count == 1 else 'errors'} found"
+        )
         return 1
     else:
         return 0
@@ -194,37 +221,41 @@ def get_repo_changes(globs, repo_dir_path, epsilon, diff_out_path):
 
 def get_dir_pair_changes(old_dir, new_dir, epsilon, diff_out_path):
     errors_count = 0
+    old_file_paths = []
 
     for dir_path, dir_names, file_names in old_dir.walk():
         for file_name in file_names:
             old_file_path = dir_path / file_name
-            if old_file_path.suffix != ".step":
-                continue
+            if old_file_path.suffix == ".step":
+                old_file_paths.append(old_file_path)
 
-            rel_path = old_file_path.relative_to(old_dir)
-            new_file_path = new_dir / rel_path
+    for old_file_path in sorted(old_file_paths):
+        rel_path = old_file_path.relative_to(old_dir)
+        new_file_path = new_dir / rel_path
 
-            _print_file(rel_path)
+        _print_file(rel_path)
 
-            if not new_file_path.exists():
-                errors_count += 1
-                print("MISSING")
-                continue
+        if not new_file_path.exists():
+            errors_count += 1
+            print("MISSING")
+            continue
 
-            step_diff = get_step_diff(old_file_path, new_file_path)
-            if not step_diff:
-                errors_count += 1
+        step_diff = get_step_diff(old_file_path, new_file_path)
+        if not step_diff:
+            errors_count += 1
 
-            if step_diff["changed_volume_proportion"] > epsilon:
-                errors_count += 1
-                _print_changed(step_diff)
-                if diff_out_path:
-                    save_step_diff(step_diff, pathlib.Path(diff_out_path) / rel_path)
-            else:
-                print("OK")
+        if step_diff["changed_volume_proportion"] > epsilon:
+            errors_count += 1
+            _print_changed(step_diff)
+            if diff_out_path:
+                save_step_diff(step_diff, pathlib.Path(diff_out_path) / rel_path)
+        else:
+            print("OK")
 
     if errors_count:
-        print(f"WARNING: {errors_count} changes or other errors")
+        print(
+            f"WARNING: {errors_count} {'error' if errors_count == 1 else 'errors'} found"
+        )
         return 1
     else:
         return 0
