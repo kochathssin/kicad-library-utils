@@ -101,20 +101,20 @@ Box_Headers:
     - .model
 
 #
-# Button_Switch_Nidec
+# Button_Switch_Rotary
 #
-Button_Switch_Nidec:
+Button_Switch_Rotary:
   variables:
-    library: Button_Switch_Nidec
+    library: Button_Switch_Rotary
   extends:
     - .model
 
 #
-# Button_Switch_Tactile_SMD_THT
+# Button_Switch_Tactile
 #
-Button_Switch_Tactile_SMD_THT:
+Button_Switch_Tactile:
   variables:
-    library: Button_Switch_Tactile_SMD_THT
+    library: Button_Switch_Tactile
   extends:
     - .model
 
