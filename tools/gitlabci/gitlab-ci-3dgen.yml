@@ -562,6 +562,15 @@ TerminalBlock_Phoenix:
     - .model
 
 #
+# TerminalBlock_Barrier
+#
+TerminalBlock_Barrier:
+  variables:
+    library: TerminalBlock_Barrier
+  extends:
+    - .model
+
+#
 # TO_SOT_Packages_SMD_custom
 #
 TO_SOT_Packages_SMD_custom:
