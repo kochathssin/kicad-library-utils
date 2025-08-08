@@ -357,8 +357,8 @@ def main():
         "-e",
         "--epsilon",
         type=float,
-        default=0,
-        help="Volume change epsilon (default 0).",
+        default='0.001',
+        help="Volume change epsilon (default 0.1%%).",
     )
     parser.add_argument("-o", "--diff-output", help="Diff output directory or file.")
 
