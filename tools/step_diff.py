@@ -360,7 +360,7 @@ def main():
         default=0,
         help="Volume change epsilon (default 0).",
     )
-    parser.add_argument("--diff", help="Diff output directory or file.")
+    parser.add_argument("-o", "--diff-output", help="Diff output directory or file.")
 
     # Note: The colors here are have different values for each main
     # color channel on purpose. If one color is "0.0, 0.0, 0.5", and
@@ -397,10 +397,10 @@ def main():
 
     if args.repo:
         exit_status = get_repo_changes(
-            args.path, args.repo, args.epsilon, args.diff, colors
+            args.path, args.repo, args.epsilon, args.diff_output, colors
         )
     else:
-        exit_status = get_pair_changes(args.path, args.epsilon, args.diff, colors)
+        exit_status = get_pair_changes(args.path, args.epsilon, args.diff_output, colors)
 
     return exit_status
 
