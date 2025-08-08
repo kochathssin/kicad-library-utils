@@ -185,7 +185,7 @@ def get_repo_changes(globs, repo_dir_path, epsilon, diff_out_path, colors):
     for repo_diff in repo_diffs:
         step_path = pathlib.Path(repo_diff.a_blob.path)
 
-        if step_path.suffix != ".step":
+        if step_path.suffix.lower() != ".step":
             continue
 
         if globs:
@@ -222,7 +222,7 @@ def get_dir_pair_changes(old_dir, new_dir, epsilon, diff_out_path, colors):
     for dir_path, dir_names, file_names in old_dir.walk():
         for file_name in file_names:
             old_file_path = dir_path / file_name
-            if old_file_path.suffix == ".step":
+            if old_file_path.suffix.lower() == ".step":
                 old_file_paths.append(old_file_path)
 
     for old_file_path in sorted(old_file_paths):
