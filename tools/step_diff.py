@@ -63,9 +63,9 @@ def get_step_diff(old_path, new_path):
         removed_volume_proportion = 0.0
         changed_volume_proportion = 0.0
     elif old_volume == 0:
-        added_volume_proportion = float('inf')
+        added_volume_proportion = float("inf")
         removed_volume_proportion = 0.0
-        changed_volume_proportion = float('inf')
+        changed_volume_proportion = float("inf")
     else:
         added_volume_proportion = added_volume / old_volume
         removed_volume_proportion = removed_volume / old_volume
@@ -156,10 +156,6 @@ def _get_repo_diff_change(
     step_blob = repo_diff.a_blob
     step_path = pathlib.Path(step_blob.path)
 
-    if repo_diff.change_type == "D":
-        print("MISSING")
-        return 1
-
     assert repo_diff.change_type == "M"
 
     repo.index.checkout(str(step_path), prefix=temp_dir_prefix)
@@ -180,7 +176,9 @@ def _get_repo_diff_change(
         return 0
 
 
-def get_repo_changes(globs, repo_dir_path, epsilon, diff_out_path, colors):
+def get_repo_changes(
+    globs, repo_dir_path, epsilon, diff_out_path, ignore_missing, colors
+):
     import git
 
     errors_count = 0
@@ -216,6 +214,13 @@ def get_repo_changes(globs, repo_dir_path, epsilon, diff_out_path, colors):
             if not match:
                 continue
 
+        if repo_diff.change_type == "D":
+            if not ignore_missing:
+                errors_count += 1
+                _print_file(step_path)
+                print("MISSING")
+            continue
+
         _print_file(step_path)
 
         status = _get_repo_diff_change(
@@ -232,7 +237,9 @@ def get_repo_changes(globs, repo_dir_path, epsilon, diff_out_path, colors):
         return 0
 
 
-def get_dir_pair_changes(old_dir, new_dir, epsilon, diff_out_path, colors):
+def get_dir_pair_changes(
+    old_dir, new_dir, epsilon, diff_out_path, ignore_missing, colors
+):
     errors_count = 0
     old_file_paths = []
 
@@ -246,12 +253,14 @@ def get_dir_pair_changes(old_dir, new_dir, epsilon, diff_out_path, colors):
         rel_path = old_file_path.relative_to(old_dir)
         new_file_path = new_dir / rel_path
 
-        _print_file(rel_path)
-
         if not new_file_path.exists():
-            errors_count += 1
-            print("MISSING")
+            if not ignore_missing:
+                errors_count += 1
+                _print_file(rel_path)
+                print("MISSING")
             continue
+
+        _print_file(rel_path)
 
         step_diff = get_step_diff(old_file_path, new_file_path)
         if not step_diff:
@@ -293,7 +302,7 @@ def get_file_pair_changes(old_file, new_file, epsilon, diff_file_path, colors):
         return 0
 
 
-def get_pair_changes(paths, epsilon, diff_out_path, colors):
+def get_pair_changes(paths, epsilon, diff_out_path, ignore_missing, colors):
     if len(paths) < 2:
         print("Provide two paths")
         return 1
@@ -318,7 +327,9 @@ def get_pair_changes(paths, epsilon, diff_out_path, colors):
         return 1
 
     if old_path.is_dir():
-        return get_dir_pair_changes(old_path, new_path, epsilon, diff_out_path, colors)
+        return get_dir_pair_changes(
+            old_path, new_path, epsilon, diff_out_path, ignore_missing, colors
+        )
     else:
         return get_file_pair_changes(old_path, new_path, epsilon, diff_out_path, colors)
 
@@ -338,8 +349,8 @@ def color(arg):
 def main():
     parser = argparse.ArgumentParser(
         description=(
-            "Check STEP files for changes. You can provide 2 files, "
-            "2 directories, or a Git repository with the -R argument. "
+            "Check STEP files for changes. You can provide two files, "
+            "two directories, or a Git repository with the -R argument. "
             "When using the -R argument, glob patterns could be "
             "provided to check only any matching STEP files. "
             "The glob paths are relative to the repository path."
@@ -354,10 +365,15 @@ def main():
         help="Repository directory.",
     )
     parser.add_argument(
+        "--ignore-missing",
+        action=argparse.BooleanOptionalAction,
+        help="Ignore missing files when comparing two directories or a repo.",
+    )
+    parser.add_argument(
         "-e",
         "--epsilon",
         type=float,
-        default='0.001',
+        default="0.001",
         help="Volume change epsilon (default 0.1%%).",
     )
     parser.add_argument("-o", "--diff-output", help="Diff output directory or file.")
@@ -397,10 +413,17 @@ def main():
 
     if args.repo:
         exit_status = get_repo_changes(
-            args.path, args.repo, args.epsilon, args.diff_output, colors
+            args.path,
+            args.repo,
+            args.epsilon,
+            args.diff_output,
+            args.ignore_missing,
+            colors,
         )
     else:
-        exit_status = get_pair_changes(args.path, args.epsilon, args.diff_output, colors)
+        exit_status = get_pair_changes(
+            args.path, args.epsilon, args.diff_output, args.ignore_missing, colors
+        )
 
     return exit_status
 
