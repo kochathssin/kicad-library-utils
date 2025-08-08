@@ -44,18 +44,32 @@ def get_step_diff(old_path, new_path):
     if not old_model or not new_model:
         return
 
-    model_added = new_model.cut(old_model)
-    model_removed = old_model.cut(new_model)
-
     old_volume = old_model.val().Volume()
     new_volume = new_model.val().Volume()
+
+    if old_volume == 0 or new_volume == 0:
+        model_added = new_model
+        model_removed = old_model
+    else:
+        model_added = new_model.cut(old_model)
+        model_removed = old_model.cut(new_model)
+
     added_volume = model_added.val().Volume()
     removed_volume = model_removed.val().Volume()
     changed_volume = added_volume + removed_volume
 
-    added_volume_proportion = added_volume / old_volume
-    removed_volume_proportion = removed_volume / old_volume
-    changed_volume_proportion = changed_volume / old_volume
+    if old_volume == 0 and new_volume == 0:
+        added_volume_proportion = 0.0
+        removed_volume_proportion = 0.0
+        changed_volume_proportion = 0.0
+    elif old_volume == 0:
+        added_volume_proportion = float('inf')
+        removed_volume_proportion = 0.0
+        changed_volume_proportion = float('inf')
+    else:
+        added_volume_proportion = added_volume / old_volume
+        removed_volume_proportion = removed_volume / old_volume
+        changed_volume_proportion = changed_volume / old_volume
 
     return {
         "model_name": old_path.stem,
@@ -104,7 +118,10 @@ def save_step_diff(step_diff, output_file_path, colors):
     added_color = cq.Color(*colors["added"])
     removed_color = cq.Color(*colors["removed"])
 
-    unchanged = step_diff["old_model"].intersect(step_diff["new_model"])
+    if step_diff["old_model"].val().Volume() == 0:
+        unchanged = step_diff["old_model"]
+    else:
+        unchanged = step_diff["old_model"].intersect(step_diff["new_model"])
 
     assembly = cq.Assembly(name=step_diff["model_name"])
     assembly = assembly.add(
