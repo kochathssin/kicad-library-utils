@@ -185,6 +185,9 @@ def get_repo_changes(globs, repo_dir_path, epsilon, diff_out_path, colors):
     for repo_diff in repo_diffs:
         step_path = pathlib.Path(repo_diff.a_blob.path)
 
+        if step_path.suffix != ".step":
+            continue
+
         if globs:
             match = False
 
