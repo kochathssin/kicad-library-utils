@@ -10,6 +10,7 @@
 import argparse
 import os
 import pathlib
+import re
 import sys
 import tempfile
 
@@ -73,7 +74,7 @@ def get_step_diff(old_path, new_path):
     }
 
 
-def save_step_diff(step_diff, output_file_path):
+def save_step_diff(step_diff, output_file_path, colors):
     print(f"Saving diff: {output_file_path}")
 
     output_file_path = pathlib.Path(output_file_path)
@@ -99,27 +100,17 @@ def save_step_diff(step_diff, output_file_path):
 
     import cadquery as cq
 
-    # Note: The colors here are have different values for each main
-    # color channel on purpose. If one color is [0.0, 0.0, 0.5], and
-    # another is [0.0, 0.5, 0.0], then KiCad draws those two color as
-    # if they are the same!
+    unchanged_color = cq.Color(*colors["unchanged"])
+    added_color = cq.Color(*colors["added"])
+    removed_color = cq.Color(*colors["removed"])
 
-    model_color = (0.0, 0.0, 0.5001)
-    model_color = cq.Color(*model_color)
-
-    added_color = (0.0, 0.5002, 0.0)
-    added_color = cq.Color(*added_color)
-
-    removed_color = (0.5003, 0.0, 0.0)
-    removed_color = cq.Color(*removed_color)
-
-    intersection = step_diff["old_model"].intersect(step_diff["new_model"])
+    unchanged = step_diff["old_model"].intersect(step_diff["new_model"])
 
     assembly = cq.Assembly(name=step_diff["model_name"])
     assembly = assembly.add(
-        intersection,
-        name="model",
-        color=model_color,
+        unchanged,
+        name="unchanged",
+        color=unchanged_color,
     )
     assembly = assembly.add(
         step_diff["model_added"],
@@ -142,7 +133,9 @@ def _print_changed(step_diff):
     print(f"CHANGED ({step_diff['changed_volume_proportion'] * 100:.2f}%)")
 
 
-def _get_repo_diff_change(repo, repo_diff, temp_dir_prefix, epsilon, diff_out_path):
+def _get_repo_diff_change(
+    repo, repo_diff, temp_dir_prefix, epsilon, diff_out_path, colors
+):
     step_blob = repo_diff.a_blob
     step_path = pathlib.Path(step_blob.path)
 
@@ -163,14 +156,14 @@ def _get_repo_diff_change(repo, repo_diff, temp_dir_prefix, epsilon, diff_out_pa
     if step_diff["changed_volume_proportion"] > epsilon:
         _print_changed(step_diff)
         if diff_out_path:
-            save_step_diff(step_diff, diff_out_path / step_path)
+            save_step_diff(step_diff, diff_out_path / step_path, colors)
         return 1
     else:
         print("OK")
         return 0
 
 
-def get_repo_changes(globs, repo_dir_path, epsilon, diff_out_path):
+def get_repo_changes(globs, repo_dir_path, epsilon, diff_out_path, colors):
     import git
 
     errors_count = 0
@@ -206,7 +199,7 @@ def get_repo_changes(globs, repo_dir_path, epsilon, diff_out_path):
         _print_file(step_path)
 
         status = _get_repo_diff_change(
-            repo, repo_diff, temp_dir_prefix, epsilon, diff_out_path
+            repo, repo_diff, temp_dir_prefix, epsilon, diff_out_path, colors
         )
         errors_count += status
 
@@ -219,7 +212,7 @@ def get_repo_changes(globs, repo_dir_path, epsilon, diff_out_path):
         return 0
 
 
-def get_dir_pair_changes(old_dir, new_dir, epsilon, diff_out_path):
+def get_dir_pair_changes(old_dir, new_dir, epsilon, diff_out_path, colors):
     errors_count = 0
     old_file_paths = []
 
@@ -248,7 +241,9 @@ def get_dir_pair_changes(old_dir, new_dir, epsilon, diff_out_path):
             errors_count += 1
             _print_changed(step_diff)
             if diff_out_path:
-                save_step_diff(step_diff, pathlib.Path(diff_out_path) / rel_path)
+                save_step_diff(
+                    step_diff, pathlib.Path(diff_out_path) / rel_path, colors
+                )
         else:
             print("OK")
 
@@ -261,7 +256,7 @@ def get_dir_pair_changes(old_dir, new_dir, epsilon, diff_out_path):
         return 0
 
 
-def get_file_pair_changes(old_file, new_file, epsilon, diff_file_path):
+def get_file_pair_changes(old_file, new_file, epsilon, diff_file_path, colors):
     _print_file(new_file)
 
     step_diff = get_step_diff(old_file, new_file)
@@ -271,14 +266,14 @@ def get_file_pair_changes(old_file, new_file, epsilon, diff_file_path):
     if step_diff["changed_volume_proportion"] > epsilon:
         _print_changed(step_diff)
         if diff_file_path:
-            save_step_diff(step_diff, diff_file_path)
+            save_step_diff(step_diff, diff_file_path, colors)
         return 1
     else:
         print("OK")
         return 0
 
 
-def get_pair_changes(paths, epsilon, diff_out_path):
+def get_pair_changes(paths, epsilon, diff_out_path, colors):
     if len(paths) < 2:
         print("Provide two paths")
         return 1
@@ -303,9 +298,21 @@ def get_pair_changes(paths, epsilon, diff_out_path):
         return 1
 
     if old_path.is_dir():
-        return get_dir_pair_changes(old_path, new_path, epsilon, diff_out_path)
+        return get_dir_pair_changes(old_path, new_path, epsilon, diff_out_path, colors)
     else:
-        return get_file_pair_changes(old_path, new_path, epsilon, diff_out_path)
+        return get_file_pair_changes(old_path, new_path, epsilon, diff_out_path, colors)
+
+
+def color(arg):
+    arg_re = re.compile(r"^([^,]*),([^,]*),([^,]*)(,[^,]*)?$")
+    arg_match = arg_re.match(arg)
+    assert arg_match
+    arg = arg.split(",")
+    if len(arg) == 3:
+        arg.append("1.0")
+    arg = tuple(map(float, arg))
+
+    return arg
 
 
 def main():
@@ -319,29 +326,61 @@ def main():
         )
     )
     parser.add_argument(
-        "path", nargs="*", help="STEP file, directory, or glob (with -R)"
+        "path", nargs="*", help="STEP file, directory, or glob (with -R)."
     )
     parser.add_argument(
         "-R",
         "--repo",
-        help="repository directory",
+        help="Repository directory.",
     )
     parser.add_argument(
         "-e",
         "--epsilon",
         type=float,
         default=0,
-        help="volume change epsilon (default 0)",
+        help="Volume change epsilon (default 0).",
     )
-    parser.add_argument("--diff", help="diff output directory or file")
+    parser.add_argument("--diff", help="Diff output directory or file.")
+
+    # Note: The colors here are have different values for each main
+    # color channel on purpose. If one color is "0.0, 0.0, 0.5", and
+    # another is "0.0, 0.5, 0.0", then KiCad draws those two color as
+    # if they are the same!
+    parser.add_argument(
+        "--diff-unchanged-color",
+        type=color,
+        default=color("0.0, 0.0, 0.50001, 1.0"),
+        help="Diff unchanged color (default '0.0, 0.0, 0.5, 1.0').",
+    )
+    parser.add_argument(
+        "--diff-added-color",
+        type=color,
+        default=color("0.0, 0.50002, 0.0, 1.0"),
+        help="Diff added color (default '0.0, 0.5, 0.0, 1.0').",
+    )
+    parser.add_argument(
+        "--diff-removed-color",
+        type=color,
+        default=color("0.50003, 0.0, 0.0, 1.0"),
+        help="Diff removed color (default '0.5, 0.0, 0.0, 1.0').",
+    )
 
     args = parser.parse_args()
+
+    colors = {
+        "unchanged": args.diff_unchanged_color,
+        "added": args.diff_added_color,
+        "removed": args.diff_removed_color,
+    }
+
     exit_status = 0
 
     if args.repo:
-        exit_status = get_repo_changes(args.path, args.repo, args.epsilon, args.diff)
+        exit_status = get_repo_changes(
+            args.path, args.repo, args.epsilon, args.diff, colors
+        )
     else:
-        exit_status = get_pair_changes(args.path, args.epsilon, args.diff)
+        exit_status = get_pair_changes(args.path, args.epsilon, args.diff, colors)
 
     return exit_status
 
