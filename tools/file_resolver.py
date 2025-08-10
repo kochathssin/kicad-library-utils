@@ -88,22 +88,22 @@ class DirectoryFileResolver(FileResolver):
         if not os.path.isdir(path1) or not os.path.isdir(path2):
             raise ValueError("Both paths must be directories")
 
-        # Iterate over the files in some directory, obeying the filter
+        # Iterate over the files in some directory
         def list_files(path):
             if not recursive:
                 for file in os.listdir(path):
-                    if file_filter is None or file_filter(file):
-                        yield os.path.join(path, file)
+                    yield os.path.join(path, file)
             else:
                 for root, _, files in os.walk(path):
                     for file in files:
-                        if file_filter is None or file_filter(file):
-                            yield os.path.join(root, file)
+                        yield os.path.join(root, file)
 
         # for files yielded from a directory, get the relative path
         def get_relative_path(path):
             for f in list_files(path):
-                yield os.path.relpath(f, path)
+                rel_path = os.path.relpath(f, path)
+                if file_filter is None or file_filter(rel_path):
+                    yield rel_path
 
         rel_paths = set()
 
