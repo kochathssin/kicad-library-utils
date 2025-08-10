@@ -2,17 +2,20 @@
 
 # Note: cadquery is not imported here, because importing it is slow
 # and this could be done just before the lines which make use of it.
-#
-# Note: git is not imported here, because it's an external library,
-# and this script could be used without it, if the Git functionality
-# is not used.
 
 import argparse
-import os
-import pathlib
 import re
 import sys
-import tempfile
+from pathlib import Path
+
+from file_resolver import get_resolver
+
+
+class _LoadStepFileError(Exception):
+    def __init__(self, path: Path):
+        self.path = path
+        self.message = f"Can't load STEP file: {path}"
+        super().__init__(self.message)
 
 
 def load_step_file(path):
@@ -22,27 +25,15 @@ def load_step_file(path):
         model = cq.importers.importStep(str(path))
         return model
     except ValueError:
-        print(f"Can't load STEP file: {path}")
-        return None
+        raise _LoadStepFileError(path)
 
 
 def get_step_diff(old_path, new_path):
-    old_path = pathlib.Path(old_path)
-    new_path = pathlib.Path(new_path)
-
-    if not old_path.is_file():
-        print(f"Can't access file: {old_path}")
-        return
-
-    if not new_path.is_file():
-        print(f"Can't access file: {new_path}")
-        return
+    old_path = Path(old_path)
+    new_path = Path(new_path)
 
     old_model = load_step_file(old_path)
     new_model = load_step_file(new_path)
-
-    if not old_model or not new_model:
-        return
 
     old_volume = old_model.val().Volume()
     new_volume = new_model.val().Volume()
@@ -89,9 +80,7 @@ def get_step_diff(old_path, new_path):
 
 
 def save_step_diff(step_diff, output_file_path, colors):
-    print(f"Saving diff: {output_file_path}")
-
-    output_file_path = pathlib.Path(output_file_path)
+    output_file_path = Path(output_file_path)
 
     if output_file_path.is_dir():
         print(f"Can't overwrite directory: {output_file_path}")
@@ -142,198 +131,6 @@ def save_step_diff(step_diff, output_file_path, colors):
     assembly.export(str(output_file_path), "STEP")
 
 
-def _print_file(name):
-    print(f"{name}: ", end="", flush=True)
-
-
-def _print_changed(step_diff):
-    print(f"CHANGED ({step_diff['changed_volume_proportion'] * 100:.2f}%)")
-
-
-def _get_repo_diff_change(
-    repo, repo_diff, temp_dir_prefix, epsilon, diff_out_path, colors
-):
-    step_blob = repo_diff.a_blob
-    step_path = pathlib.Path(step_blob.path)
-
-    assert repo_diff.change_type == "M"
-
-    repo.index.checkout(str(step_path), prefix=temp_dir_prefix)
-
-    old_step_path = temp_dir_prefix / step_path
-    new_step_path = step_blob.abspath
-    step_diff = get_step_diff(old_step_path, new_step_path)
-    if not step_diff:
-        return 1
-
-    if step_diff["changed_volume_proportion"] > epsilon:
-        _print_changed(step_diff)
-        if diff_out_path:
-            save_step_diff(step_diff, diff_out_path / step_path, colors)
-        return 1
-    else:
-        print("OK")
-        return 0
-
-
-def get_repo_changes(
-    globs, repo_dir_path, epsilon, diff_out_path, ignore_missing, colors
-):
-    import git
-
-    errors_count = 0
-
-    try:
-        repo = git.Repo(repo_dir_path)
-    except git.NoSuchPathError:
-        print(f"Repo path doesn't exist: {repo_dir_path}")
-        return 1
-    except git.exc.InvalidGitRepositoryError:
-        print(f"Repo path is not a git repository: {repo_dir_path}")
-        return 1
-
-    temp_dir = tempfile.TemporaryDirectory(prefix="kicad-packages3D-")
-    temp_dir_prefix = f"{temp_dir.name}{os.sep}"
-
-    repo_diffs = repo.index.diff(None)
-
-    for repo_diff in repo_diffs:
-        step_path = pathlib.Path(repo_diff.a_blob.path)
-
-        if step_path.suffix.lower() != ".step":
-            continue
-
-        if globs:
-            match = False
-
-            for glob in globs:
-                if step_path.full_match(glob):
-                    match = True
-                    break
-
-            if not match:
-                continue
-
-        if repo_diff.change_type == "D":
-            if not ignore_missing:
-                errors_count += 1
-                _print_file(step_path)
-                print("MISSING")
-            continue
-
-        _print_file(step_path)
-
-        status = _get_repo_diff_change(
-            repo, repo_diff, temp_dir_prefix, epsilon, diff_out_path, colors
-        )
-        errors_count += status
-
-    if errors_count:
-        print(
-            f"WARNING: {errors_count} {'error' if errors_count == 1 else 'errors'} found"
-        )
-        return 1
-    else:
-        return 0
-
-
-def get_dir_pair_changes(
-    old_dir, new_dir, epsilon, diff_out_path, ignore_missing, colors
-):
-    errors_count = 0
-    old_file_paths = []
-
-    for dir_path, dir_names, file_names in old_dir.walk():
-        for file_name in file_names:
-            old_file_path = dir_path / file_name
-            if old_file_path.suffix.lower() == ".step":
-                old_file_paths.append(old_file_path)
-
-    for old_file_path in sorted(old_file_paths):
-        rel_path = old_file_path.relative_to(old_dir)
-        new_file_path = new_dir / rel_path
-
-        if not new_file_path.exists():
-            if not ignore_missing:
-                errors_count += 1
-                _print_file(rel_path)
-                print("MISSING")
-            continue
-
-        _print_file(rel_path)
-
-        step_diff = get_step_diff(old_file_path, new_file_path)
-        if not step_diff:
-            errors_count += 1
-
-        if step_diff["changed_volume_proportion"] > epsilon:
-            errors_count += 1
-            _print_changed(step_diff)
-            if diff_out_path:
-                save_step_diff(
-                    step_diff, pathlib.Path(diff_out_path) / rel_path, colors
-                )
-        else:
-            print("OK")
-
-    if errors_count:
-        print(
-            f"WARNING: {errors_count} {'error' if errors_count == 1 else 'errors'} found"
-        )
-        return 1
-    else:
-        return 0
-
-
-def get_file_pair_changes(old_file, new_file, epsilon, diff_file_path, colors):
-    _print_file(new_file)
-
-    step_diff = get_step_diff(old_file, new_file)
-    if not step_diff:
-        return 1
-
-    if step_diff["changed_volume_proportion"] > epsilon:
-        _print_changed(step_diff)
-        if diff_file_path:
-            save_step_diff(step_diff, diff_file_path, colors)
-        return 1
-    else:
-        print("OK")
-        return 0
-
-
-def get_pair_changes(paths, epsilon, diff_out_path, ignore_missing, colors):
-    if len(paths) < 2:
-        print("Provide two paths")
-        return 1
-
-    if len(paths) > 2:
-        print("Provide only two paths")
-        return 1
-
-    old_path = pathlib.Path(paths[0])
-    new_path = pathlib.Path(paths[1])
-
-    if not old_path.exists():
-        print(f"Path doesn't exist: {old_path}")
-        return 1
-
-    if not new_path.exists():
-        print(f"Path doesn't exist: {new_path}")
-        return 1
-
-    if old_path.is_dir() != new_path.is_dir():
-        print("Provide two file or two directories")
-        return 1
-
-    if old_path.is_dir():
-        return get_dir_pair_changes(
-            old_path, new_path, epsilon, diff_out_path, ignore_missing, colors
-        )
-    else:
-        return get_file_pair_changes(old_path, new_path, epsilon, diff_out_path, colors)
-
-
 def color(arg):
     arg_re = re.compile(r"^([^,]*),([^,]*),([^,]*)(,[^,]*)?$")
     arg_match = arg_re.match(arg)
@@ -350,23 +147,24 @@ def main():
     parser = argparse.ArgumentParser(
         description=(
             "Check STEP files for changes. You can provide two files, "
-            "two directories, or a Git repository with the -R argument. "
-            "When using the -R argument, glob patterns could be "
-            "provided to check only any matching STEP files. "
-            "The glob paths are relative to the repository path."
+            "two directories, or a local Git repository. "
         )
     )
     parser.add_argument(
-        "path", nargs="*", help="STEP file, directory, or glob (with -R)."
+        "path1", type=Path, help="STEP file, directory, or local Git repo."
     )
     parser.add_argument(
-        "-R",
-        "--repo",
-        help="Repository directory.",
+        "path2", type=Path, nargs="?", help="Second STEP file, or directory."
+    )
+    parser.add_argument(
+        "-g",
+        "--glob",
+        action="append",
+        help="Filter files with a GLOB expression.",
     )
     parser.add_argument(
         "--ignore-missing",
-        action=argparse.BooleanOptionalAction,
+        action="store_true",
         help="Ignore missing files when comparing two directories or a repo.",
     )
     parser.add_argument(
@@ -376,7 +174,9 @@ def main():
         default="0.001",
         help="Volume change epsilon (default 0.1%%).",
     )
-    parser.add_argument("-o", "--diff-output", help="Diff output directory or file.")
+    parser.add_argument(
+        "-o", "--diff-output", type=Path, help="Diff output directory or file."
+    )
 
     # Note: The colors here are have different values for each main
     # color channel on purpose. If one color is "0.0, 0.0, 0.5", and
@@ -409,23 +209,63 @@ def main():
         "removed": args.diff_removed_color,
     }
 
-    exit_status = 0
+    def filter_files(path: Path):
+        path = Path(path)
 
-    if args.repo:
-        exit_status = get_repo_changes(
-            args.path,
-            args.repo,
-            args.epsilon,
-            args.diff_output,
-            args.ignore_missing,
-            colors,
-        )
-    else:
-        exit_status = get_pair_changes(
-            args.path, args.epsilon, args.diff_output, args.ignore_missing, colors
-        )
+        if path.suffix.lower() != ".step":
+            return False
 
-    return exit_status
+        if args.glob:
+            return any(path.full_match(g) for g in args.glob)
+        else:
+            return True
+
+    errors_count = 0
+    resolver = get_resolver(args.path1, args.path2, filter_files)
+    files_checked = False
+
+    for pair in sorted(resolver.files, key=lambda pair: pair.name):
+        old_file = Path(pair.file1)
+        new_file = Path(pair.file2)
+
+        if not old_file.exists() or not new_file.exists():
+            if not args.ignore_missing:
+                errors_count += 1
+                print(f"{pair.name}: MISSING")
+            continue
+
+        files_checked = True
+        print(f"{pair.name}: ", end="", flush=True)
+        try:
+            step_diff = get_step_diff(old_file, new_file)
+        except _LoadStepFileError as e:
+            print("ERROR")
+            print(f"WARNING: {e.message}")
+            errors_count += 1
+            continue
+
+        if step_diff["changed_volume_proportion"] > args.epsilon:
+            print(f"CHANGED ({step_diff['changed_volume_proportion'] * 100:.2f}%)")
+            errors_count += 1
+            if args.diff_output:
+                if args.path1.is_file():
+                    diff_file = args.diff_output
+                else:
+                    diff_file = args.diff_output / pair.name
+
+                print(f"Saving diff: {diff_file}")
+                save_step_diff(step_diff, diff_file, colors)
+        else:
+            print("OK")
+
+    if errors_count:
+        print(
+            f"WARNING: {errors_count} {'error' if errors_count == 1 else 'errors'} found"
+        )
+    elif not files_checked:
+        print("WARNING: No files checked")
+
+    return 1 if errors_count else 0
 
 
 if __name__ == "__main__":
