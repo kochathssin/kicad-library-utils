@@ -1060,9 +1060,7 @@ def cli(
 
         return ""
 
-    for filename, variants in tqdm.tqdm(
-        files.items(), desc=pathlib.Path(output_file).stem
-    ):
+    def process_file(filename, variants) -> None:
         xml = cubemx_mcu_db_dir / f"{filename}.xml"
 
         desc, keywords, datasheet_base, flash, ram, refname, package = variants[0]
@@ -1098,11 +1096,11 @@ def cli(
             # These are RF SoMs that for some reason has an STM32 PN and ended
             # up in features.xml. Ignore them.
             tqdm.tqdm.write(f"Skipping RF SoM {refname}.")
-            continue
+            return
 
         if any(fnmatch.fnmatch(refname, pattern) for pattern in ignore_devices):
             tqdm.tqdm.write(f"Skipping device from ignore list {refname}.")
-            continue
+            return
 
         dev = Device(xml)
 
@@ -1112,7 +1110,7 @@ def cli(
                 f"with ST package name {dev.package}, "
                 f"skipping (--skip-without-footprint).\033[0m"
             )
-            continue
+            return
 
         datasheet = verify_datasheet(refname, datasheet_base)
         if not datasheet:
@@ -1120,7 +1118,7 @@ def cli(
                 tqdm.tqdm.write(
                     f"\033[91mNo datasheet for device {dev.name}, skipping (--skip-without-datasheet).\033[0m"
                 )  # NOQA
-                continue
+                return
             else:
                 tqdm.tqdm.write(
                     f"\033[91mDatasheet for {refname} ({dev.name}) not found at {datasheet_base}\033[0m"
@@ -1179,6 +1177,15 @@ def cli(
                     clone_formatting(derived_symbol, symbol, "Footprint")
 
                     lib.symbols.append(derived_symbol)
+
+    for filename, variants in tqdm.tqdm(
+        files.items(), desc=pathlib.Path(output_file).stem
+    ):
+        try:
+            process_file(filename, variants)
+        except Exception as e:
+            tqdm.tqdm.write(f"Error processing {filename}: {e}")
+            raise
 
     lib.write()
 
