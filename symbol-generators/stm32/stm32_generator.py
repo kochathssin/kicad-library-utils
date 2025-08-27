@@ -86,6 +86,9 @@ class STM32Pin(ChipPin):
             r"Power/([AD]?VDD|VBAT).*": "vdd/power_input",
             r"Power/V[0-9]+(PHYHS|SMPS)": "vdd/power_input",
             r"Power/VSS": "vss/power_input",
+            # EXTGND is not super clear, but seems to be related to RF grounding
+            # https://electronics.stackexchange.com/questions/753069/stm32wl-cannot-find-what-extgnd-pin-is-or-does
+            r"Power/EXTGND": "extgnd/power_input",
             r"Power/VFB": "other/input",
             r"Power/REGOFF": "other/input",
             r"Power/RSTN": "other/input",
@@ -730,6 +733,7 @@ class Device:
         # VCAP pins should always be at the bottom of the symbol to make drawing the caps to ground easier.
         symbol.assign_pins_by_type(left=["vcap"])
         symbol.assign_pins_by_type(top=["vdd"], bottom=["vss"])
+        symbol.assign_pins_by_type(bottom=["extgnd"])
 
         if any(pin for pin in symbol.pins if pin.graphical_type != "nc"):
             raise ValueError(
@@ -848,6 +852,7 @@ class Device:
             symbol.assign_pins_by_type(
                 left=["vcap"], top=["vdd"], bottom=["vss"], unit=unit
             )
+            symbol.assign_pins_by_type(bottom=["extgnd"], unit=unit)
             for pin in symbol.pins_of_type("nc"):
                 pin.unit = unit
 
