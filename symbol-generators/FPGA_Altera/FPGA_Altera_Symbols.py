@@ -1,6 +1,6 @@
 '''-----------------------------------------------
 #
-# Altera Agilex Symbol Generator for Kicad 9.0.3
+# Altera Agilex Symbol Generator for Kicad 9.0.4
 #
 # Version 1.0  21.08.2025 Rolf Richter
 # Version 1.1  26.08.2025 RR : pinmax alignmnet for rect modified for A5D - PWR Banks
@@ -12,7 +12,7 @@
 #-----------------------------------------------
 # https://www.kicad.org/libraries/license/
 #
-# Reference: 
+# Reference:
 #  pip install kicad-python
 #  pip install KicadModTree
 #  copy kicad_sym.py from https://github.com/bobc/kicad-symgen/blob/master/symgen/common/kicad_sym.py
@@ -36,8 +36,10 @@ footprintlibname = "FPGA_Altera_Agilex"
 footprintfilename = "FPGA_Altera_Agilex_Footprints.xlsx"
 
 Pin_type = ["line", "inverted", "clock", "inverted clock", "input low", "clock low", "output low"]
-Pin_Property = ["input", "output", "bidirectional", "tri-state", "passive", "free", "unspecified", "power_in", "power output", "open collector", "open emitter", "unconnected"]
-CSV_Pin_type = ["in"   , "out"   , "io"           , "tri"      , "pas"    , "nc"  , "tbd"         , "pwr"    , "pwro"        , "oc"            , "oe"          , "nc"]
+Pin_Property = ["input", "output", "bidirectional", "tri-state", "passive", "free", "unspecified",
+    "power_in", "power output", "open collector", "open emitter", "unconnected"]
+CSV_Pin_type = ["in"   , "out"   , "io"           , "tri"      , "pas"    , "nc"  , "tbd"         ,
+    "pwr"    , "pwro"        , "oc"            , "oe"          , "nc"]
 LEFT_SIDE = -1
 RIGHT_SIDE = 1
 MAX_PIN_NAME_LENGTH = 70      # Max Length of Pinnames before breaking into alternative
@@ -81,7 +83,7 @@ def Altera_Alt_pin_Functions(pin_name, optional):
 # -----------------------------
 print("Loading Main Excel Sheet...")
 try:
-    mainbook = load_workbook(libname+".xlsx")    # open the Main Excel Sheet with the information required for the symbol
+    mainbook = load_workbook(libname+".xlsx")  # open the Main Excel Sheet with the information required for the symbol
     mainsheet = mainbook['Sheet1']
 except FileNotFoundError:
     sys.exit("The file "+libname + ".xlsx was not found.")
@@ -189,7 +191,7 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
                     extendsymwidth = 0
                     pin_count = 0                                         # count number of pins in each symbol
                     side = LEFT_SIDE
-                    symname = symbolname+"-" + footprint["Footprint"] + '-' + sp["Bank Number"]  # to check for new symbol
+                    symname = symbolname+"-" + footprint["Footprint"] + '-' + sp["Bank Number"]  # check for new symbol
                 if (pin_count >= pin_max):
                     if side == RIGHT_SIDE:
                         if pin_count < pin_max_left:
@@ -235,7 +237,9 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
                             pin_count = pin_count + 1
 
                 if len(iname) > MAX_PIN_NAME_LENGTH:
-                    iname, aname = Altera_Alt_pin_Functions(sp["Bank Number"] + '_' + sp["Pin Name/Function"] + sp["Index within I/O Bank"], sp["Optional Function(s)"] + ',' + sp["Dedicated Tx/Rx Channel SERDES"])
+                    iname, aname = Altera_Alt_pin_Functions(sp["Bank Number"] + '_' + sp["Pin Name/Function"] +
+                        sp["Index within I/O Bank"], sp["Optional Function(s)"] + ',' +
+                        sp["Dedicated Tx/Rx Channel SERDES"])
 
                 if len(iname) > (symwidth-250)*2/font_width:   # check the right koordinate of the rectangle
                     if len(iname)*font_width-(symwidth-250)*2 > extendsymwidth:
@@ -280,10 +284,17 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
                 if symname != symbolname + "-" + footprint["Footprint"] + '-' + sp["Bank Number"]:      # new symbol
                     if symname != "":                                      # close previous symbol
                         print("    Unit: ", symname, symnum, pin_count, max_height[symnum])
-                        new_symbol.texts.append(Text("Unit: " + int2alp(symnum) + " IOBANK " + previous_bank_name, mil_to_mm(-symwidth + 250), mil_to_mm(100 * y_offset + 150), 0, TextEffect(1.27, 1.27, h_justify="left") , unit=symnum))
+                        new_symbol.texts.append(Text("Unit: " + int2alp(symnum) + " IOBANK " + previous_bank_name,
+                            mil_to_mm(-symwidth + 250),
+                            mil_to_mm(100 * y_offset + 150),
+                            0, TextEffect(1.27, 1.27, h_justify="left") , unit=symnum))
                         new_symbol.unit_names[symnum] = int2alp(symnum) + "_" + previous_bank_name
                         # unit_names[symnum] =int2alp(symnum)+"_"+previous_bank_name
-                        new_symbol.rectangles.append(Rectangle(mil_to_mm(-symwidth + 250), mil_to_mm(100 * (y_offset + 1)), mil_to_mm(symwidth - 250), mil_to_mm(-100 * (y_offset + y_adjust)), stroke_width=mil_to_mm(10), unit=symnum))
+                        new_symbol.rectangles.append(Rectangle(mil_to_mm(-symwidth + 250), 
+                            mil_to_mm(100 * (y_offset + 1)), 
+                            mil_to_mm(symwidth - 250), 
+                            mil_to_mm(-100 * (y_offset + y_adjust)), 
+                            stroke_width=mil_to_mm(10), unit=symnum))
                         symnum = symnum + 1
                         y_offset = math.ceil(max_height[symnum] / 2) - 1    # y offset for center symbols
                         if max_height[symnum] % 2:
@@ -293,14 +304,21 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
                         rotation = 0
                     pin_count = 0                                         # count number of pins in each symbol
                     side = LEFT_SIDE
-                    symname = symbolname+"-" + footprint["Footprint"] + '-' + sp["Bank Number"]   # to check for new symbol
+                    symname = symbolname+"-" + footprint["Footprint"] + '-' + sp["Bank Number"]  # check for new symbol
                 if (pin_count >= pin_max):
                     if side == RIGHT_SIDE:
                         print("    Unit: ", symname, symnum, pin_count, max_height[symnum])
-                        new_symbol.texts.append(Text("Unit: " + int2alp(symnum) + " IOBANK " + previous_bank_name, mil_to_mm(-symwidth + 250), mil_to_mm(100 * y_offset + 150), 0, TextEffect(1.27, 1.27, h_justify="left"), unit=symnum))
+                        new_symbol.texts.append(Text("Unit: " + int2alp(symnum) + " IOBANK " + previous_bank_name,
+                            mil_to_mm(-symwidth + 250), 
+                            mil_to_mm(100 * y_offset + 150), 
+                            0, TextEffect(1.27, 1.27, h_justify="left"), unit=symnum))
                         new_symbol.unit_names[symnum] = int2alp(symnum) + "_"+previous_bank_name
                         # unit_names[symnum] =int2alp(symnum)+"_"+previous_bank_name
-                        new_symbol.rectangles.append(Rectangle(mil_to_mm(-symwidth + 250), mil_to_mm(100 * (y_offset + 1)), mil_to_mm(symwidth - 250), mil_to_mm(-100 * (y_offset + y_adjust)), stroke_width=mil_to_mm(10), unit=symnum))
+                        new_symbol.rectangles.append(Rectangle(mil_to_mm(-symwidth + 250), 
+                            mil_to_mm(100 * (y_offset + 1)),
+                            mil_to_mm(symwidth - 250), 
+                            mil_to_mm(-100 * (y_offset + y_adjust)), 
+                            stroke_width=mil_to_mm(10), unit=symnum))
                         symnum = symnum + 1
                         y_offset = math.ceil(max_height[symnum] / 2) - 1    # y offset for center symbols
                         if max_height[symnum] % 2:
@@ -363,35 +381,41 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
                         ishape = "inverted"
                 aname = None
                 if len(iname) > MAX_PIN_NAME_LENGTH:
-                    iname, aname = Altera_Alt_pin_Functions(sp["Bank Number"] + '_' + sp["Pin Name/Function"] + sp["Index within I/O Bank"], sp["Optional Function(s)"] + ',' + sp["Dedicated Tx/Rx Channel SERDES"])
+                    iname, aname = Altera_Alt_pin_Functions(sp["Bank Number"] + '_' + sp["Pin Name/Function"]
+                         + sp["Index within I/O Bank"], sp["Optional Function(s)"] + 
+                        ',' + sp["Dedicated Tx/Rx Channel SERDES"])
                     new_symbol.pins.append(Pin(number=sp[Pad_Number],
-                                                name=iname,
-                                                etype=Pin_Property[et],
-                                                posx=mil_to_mm(symwidth*side),
-                                                posy=mil_to_mm(100*(y_offset-pin_count)),
-                                                shape=ishape,
-                                                rotation=rotation,
-                                                unit=symnum,
-                                                length=mil_to_mm(250),
-                                                altfuncs=aname))
+                        name=iname,
+                        etype=Pin_Property[et],
+                        posx=mil_to_mm(symwidth*side),
+                        posy=mil_to_mm(100*(y_offset-pin_count)),
+                        shape=ishape,
+                        rotation=rotation,
+                        unit=symnum,
+                        length=mil_to_mm(250),
+                        altfuncs=aname))
                 else:
                     new_symbol.pins.append(Pin(number=sp[Pad_Number],
-                                                name=iname,
-                                                etype=Pin_Property[et],
-                                                posx=mil_to_mm(symwidth*side),
-                                                posy=mil_to_mm(100*(y_offset-pin_count)),
-                                                shape=ishape,
-                                                rotation=rotation,
-                                                unit=symnum,
-                                                length=mil_to_mm(250)))
+                        name=iname,
+                        etype=Pin_Property[et],
+                        posx=mil_to_mm(symwidth*side),
+                        posy=mil_to_mm(100*(y_offset-pin_count)),
+                        shape=ishape,
+                        rotation=rotation,
+                        unit=symnum,
+                        length=mil_to_mm(250)))
                 previous_pin_name = iname
                 pin_count = pin_count+1
                 previous_bank_name = sp["Bank Number"]
 
             print("    Unit: ", symname, symnum, pin_count, max_height[symnum])
-            new_symbol.texts.append(Text("Unit: " + int2alp(symnum) + " IOBANK " + previous_bank_name, mil_to_mm(-symwidth + 250), mil_to_mm(100 * y_offset + 150), 0, TextEffect(1.27, 1.27, h_justify="left"), unit=symnum))
+            new_symbol.texts.append(Text("Unit: " + int2alp(symnum) + " IOBANK " + previous_bank_name, 
+                mil_to_mm(-symwidth + 250), mil_to_mm(100 * y_offset + 150), 0, 
+                TextEffect(1.27, 1.27, h_justify="left"), unit=symnum))
             new_symbol.unit_names[symnum] = int2alp(symnum) + "_" + previous_bank_name
-            new_symbol.rectangles.append(Rectangle(mil_to_mm(-symwidth + 250), mil_to_mm(100 * (y_offset + 1)), mil_to_mm(symwidth - 250), mil_to_mm(-100 * (y_offset + y_adjust)), stroke_width=mil_to_mm(10), unit=symnum))
+            new_symbol.rectangles.append(Rectangle(mil_to_mm(-symwidth + 250), mil_to_mm(100 * (y_offset + 1)),
+                mil_to_mm(symwidth - 250), mil_to_mm(-100 * (y_offset + y_adjust)), stroke_width=mil_to_mm(10), 
+                unit=symnum))
             new_symbol.unit_count = symnum
 print("Writing Library file...")
 lib.write()
