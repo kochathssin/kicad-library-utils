@@ -20,15 +20,14 @@
 #
 # https://gitlab.com/kicad/libraries/kicad-library-utils/-/blob/master/symbol-generators/example-generator.py?ref_type=heads
 '''
-import sys
-import pandas
-import math
-from openpyxl import load_workbook
-# from pprint import pprint
-# from datetime import datetime
-
 sys.path.insert(0, '../../common')
+
+import math
+import pandas
+import sys
+
 from kicad_sym import KicadLibrary, KicadSymbol, Pin, Rectangle, mil_to_mm, Text, TextEffect, AltFunction
+from openpyxl import load_workbook
 
 Symbol_path = "Agilex_5E_Symbol_Files/"
 libname = "FPGA_Altera_Agilex_5E"
