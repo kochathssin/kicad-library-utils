@@ -12,7 +12,7 @@
 #-----------------------------------------------
 # https://www.kicad.org/libraries/license/
 #
-#Reference: 
+# Reference: 
 #  pip install kicad-python
 #  pip install KicadModTree
 #  copy kicad_sym.py from https://github.com/bobc/kicad-symgen/blob/master/symgen/common/kicad_sym.py
@@ -24,18 +24,18 @@ import sys
 import pandas
 import math
 from openpyxl import load_workbook
-#from pprint import pprint
-#from datetime import datetime
+# from pprint import pprint
+# from datetime import datetime
 
 sys.path.insert(0, '../../common')
-from kicad_sym import KicadLibrary, KicadSymbol, Pin, Rectangle, mil_to_mm, Text,TextEffect, AltFunction
+from kicad_sym import KicadLibrary, KicadSymbol, Pin, Rectangle, mil_to_mm, Text, TextEffect, AltFunction
 
 Symbol_path = "Agilex_5E_Symbol_Files/"
 libname = "FPGA_Altera_Agilex_5E"
 footprintlibname = "FPGA_Altera_Agilex"
 footprintfilename = "FPGA_Altera_Agilex_Footprints.xlsx"
 
-Pin_type  = ["line", "inverted", "clock", "inverted clock", "input low", "clock low", "output low"]
+Pin_type = ["line", "inverted", "clock", "inverted clock", "input low", "clock low", "output low"]
 Pin_Property = ["input", "output", "bidirectional", "tri-state", "passive", "free", "unspecified", "power_in", "power output", "open collector", "open emitter", "unconnected"]
 CSV_Pin_type = ["in"   , "out"   , "io"           , "tri"      , "pas"    , "nc"  , "tbd"         , "pwr"    , "pwro"        , "oc"            , "oe"          , "nc"]
 LEFT_SIDE = -1
@@ -68,7 +68,7 @@ def Altera_Alt_pin_Functions(pin_name, optional):
             k += 1
             # print(i,j,altfunction[j:i-1])
             if k == 1:
-                main_name= pin_name+"_" + altfunction[j:i-1]
+                main_name= pin_name + "_" + altfunction[j:i-1]
             else:
                 altfuncs.append(AltFunction(pin_name+"_"+altfunction[j:i-1], "bidirectional"))
             j = i
@@ -78,7 +78,7 @@ def Altera_Alt_pin_Functions(pin_name, optional):
     return main_name, altfuncs
 
 
-#-----------------------------
+# -----------------------------
 print("Loading Main Excel Sheet...")
 try:
     mainbook = load_workbook(libname+".xlsx")    # open the Main Excel Sheet with the information required for the symbol
@@ -86,7 +86,7 @@ try:
 except FileNotFoundError:
     sys.exit("The file "+libname + ".xlsx was not found.")
 
-#----------------------------
+# ----------------------------
 print("Load Footprint definition file...")
 try:
     footprints = pandas.read_excel(footprintfilename, header=1)  # Read available footprints
@@ -94,9 +94,9 @@ except FileNotFoundError:
     sys.exit("The file "+footprintfilename + " was not found.")
 fp = footprints.to_dict('records')
 fps = list(fp)
- #pprint(fp)
+# pprint(fp)
 
-#----------------------------
+# ----------------------------
 for row in mainsheet.iter_rows(min_row=3):        # skip header row
     main_row_data = [cell.value for cell in row]
     symbolname = main_row_data[0]                  # column 0 : Symbol file name
@@ -316,7 +316,7 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
                         pin_count = 0
                         side = RIGHT_SIDE
                         rotation = 180
-                                                                
+
                 symwidth = max_width[symnum]    # put the symbol pin name together
                 iname = ""
                 if len(sp["Bank Number"]) > 0:
@@ -348,7 +348,7 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
                             pin_count = pin_count + 1
                 if is_pin_type_available:
                     if sp["Pin type"] not in CSV_Pin_type:
-                        print("[",line_number, "] : Kicad type not found ", sp["Pin type"])
+                        print("[", line_number, "] : Kicad type not found ", sp["Pin type"])
                         print("  ", iname, sp[Pad_Number])
                         continue
                     et = CSV_Pin_type.index(sp["Pin type"])   # look for the Kicad pin type
@@ -363,8 +363,8 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
                         ishape = "inverted"
                 aname = None
                 if len(iname) > MAX_PIN_NAME_LENGTH:
-                    iname,aname = Altera_Alt_pin_Functions(sp["Bank Number"] + '_' + sp["Pin Name/Function"] + sp["Index within I/O Bank"], sp["Optional Function(s)"] + ',' + sp["Dedicated Tx/Rx Channel SERDES"])
-                    new_symbol.pins.append(Pin(number=sp[Pad_Number], 
+                    iname, aname = Altera_Alt_pin_Functions(sp["Bank Number"] + '_' + sp["Pin Name/Function"] + sp["Index within I/O Bank"], sp["Optional Function(s)"] + ',' + sp["Dedicated Tx/Rx Channel SERDES"])
+                    new_symbol.pins.append(Pin(number=sp[Pad_Number],
                                                 name=iname,
                                                 etype=Pin_Property[et],
                                                 posx=mil_to_mm(symwidth*side),
@@ -373,8 +373,7 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
                                                 rotation=rotation,
                                                 unit=symnum,
                                                 length=mil_to_mm(250),
-                                                altfuncs=aname
-                                                ))
+                                                altfuncs=aname))
                 else:
                     new_symbol.pins.append(Pin(number=sp[Pad_Number],
                                                 name=iname,
@@ -384,8 +383,7 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
                                                 shape=ishape,
                                                 rotation=rotation,
                                                 unit=symnum,
-                                                length=mil_to_mm(250)
-                                                ))
+                                                length=mil_to_mm(250)))
                 previous_pin_name = iname
                 pin_count = pin_count+1
                 previous_bank_name = sp["Bank Number"]
