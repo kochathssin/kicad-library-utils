@@ -33,4 +33,4 @@ to run the code the respective file names has to be modified in the python code:
 Symbol_path       = "Agilex_3C_Symbol_Files/"
 libname           = "FPGA_Altera_Agilex_3C"
 
-Will be changed in the future to automatically execute the generator on all the avaiable xls files. 
+Will be changed in the future to automatically execute the generator on all the available xls files. 
