@@ -238,8 +238,8 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
 
                 if len(iname) > MAX_PIN_NAME_LENGTH:
                     iname, aname = Altera_Alt_pin_Functions(sp["Bank Number"] + '_' + sp["Pin Name/Function"] +
-                                                            sp["Index within I/O Bank"], sp["Optional Function(s)"] + ',' +
-                                                            sp["Dedicated Tx/Rx Channel SERDES"])
+                                                            sp["Index within I/O Bank"], sp["Optional Function(s)"] +
+                                                            ',' + sp["Dedicated Tx/Rx Channel SERDES"])
 
                 if len(iname) > (symwidth-250)*2/font_width:   # check the right coordinate of the rectangle
                     if len(iname)*font_width-(symwidth-250)*2 > extendsymwidth:
