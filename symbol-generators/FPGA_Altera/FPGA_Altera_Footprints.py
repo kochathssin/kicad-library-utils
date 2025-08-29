@@ -1,19 +1,21 @@
 # --------------------------------------------------
 #
-# Altera Agilex Footprint Generator for Kicad 9.0.3
+# Altera Agilex Footprint Generator for Kicad 9.0.4
 #
 # Version 1.0 22.08.2025 Rolf Richter
 #
 # --------------------------------------------------
-# Reference: 
+# Reference:
 # python pip install kicad-python
 # python pip install KicadModTree
+# https://pypi.org/project/KicadModTree/
 
 import pandas
 import sys
 from openpyxl import load_workbook
-from pprint import pprint
-from KicadModTree import *
+# from pprint import pprint
+from KicadModTree import Footprint, KicadFileHandler, Text, RectLine, Line, Circle, Pad, Arc
+#from KicadModTree import *
 from datetime import datetime
 
 Kicad_Silk_layers = ['F.Fab', 'F.SilkS', 'B.Fab', 'B.SilkS']
@@ -24,10 +26,10 @@ Altera_Package_Path = "Altera_Package_Files/"
 print("Loading Main Footprint Excel Sheet...")
 
 try:
-   mainbook = load_workbook(mainfilename)  # open the Main Excel Sheet with the information required for the Footprints
-   mainsheet = mainbook['Sheet1']
+    mainbook = load_workbook(mainfilename)  # open the Main Excel Sheet with the information required for the Footprints
+    mainsheet = mainbook['Sheet1']
 except FileNotFoundError:
-   sys.exit("The file " +mainfilename+ " was not found.")
+    sys.exit("The file " + mainfilename + " was not found.")
 
 for row in mainsheet.iter_rows(min_row=3):        # skip header row
     main_row_data = [cell.value for cell in row]
@@ -37,8 +39,8 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
 
 # Read Footprint files and generate all Symbols with the available packages
     try:
-        fp = pandas.read_excel(footprintfile_name,sheet_name=None , header = 3, na_filter=False,
-                                   dtype = str) # column header are in row 1, load all sheets
+        fp = pandas.read_excel(footprintfile_name, sheet_name=None , header = 3, na_filter=False,
+                               dtype = str)  # column header are in row 1, load all sheets
     except FileNotFoundError:
         sys.exit("The file " + footprintfile_name + " was not found.")
     sheet_names = list(fp.keys())                    # sheet names of the footprint file
@@ -46,21 +48,21 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
     reader = None
     silk = None
     for sheets in sheet_names:                         # check if the footprint is in Symbolfile sheetname
-       if "Top View - XY" in sheets:
-           reader = fp[sheets].to_dict('records')
-           coordinates = list(reader)
-           # print("coorindates")
-           # pprint(coordinates[0])
-       if "Mechanics" in sheets:
-           reader = fp[sheets].to_dict('records')
-           silk = list(reader)
-           # print("Mechanics")
-           # pprint(silk[0])
-    if silk == None:
-       sys.exit("ERROR : Mechanics tab in File not found")
-    if reader == None:
-       sys.exit("ERROR : Top View - XY tab in File not found")
-       
+        if "Top View - XY" in sheets:
+            reader = fp[sheets].to_dict('records')
+            coordinates = list(reader)
+            # print("coorindates")
+            # pprint(coordinates[0])
+        if "Mechanics" in sheets:
+            reader = fp[sheets].to_dict('records')
+            silk = list(reader)
+            # print("Mechanics")
+            # pprint(silk[0])
+    if silk is None:
+        sys.exit("ERROR : Mechanics tab in File not found")
+    if reader is None:
+        sys.exit("ERROR : Top View - XY tab in File not found")
+
     # check column names
     # from https://pypi.org/project/KicadModTree/#:~:text=This%20repository%20contains%20scripts%20to%20
     #      generate%20custom%20KiCAD,this%20framework.%20Licence%3A%20GNU%20GPLv3%2B%20Maintainer%3A%20
@@ -99,25 +101,24 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
         elif s["Type"] == "circle":
             kicad_mod.append(Circle(center=[s["a"], s["b"]], radius=float(s["c"]) / 2, layer=s["layer"]))
         elif s["Type"] == "arc":
-            kicad_mod.append(Arc(start=[s["a"], s["b"]], center=[s["c"], s["d"]], angle=float(s["e"]), 
+            kicad_mod.append(Arc(start=[s["a"], s["b"]], center=[s["c"], s["d"]], angle=float(s["e"]),
                              layer=s["layer"]))
 
-
     # create courtyard
-    kicad_mod.append(RectLine(start=[float(silk[0]["a"])-0.25, float(silk[0]["b"]) - 0.25], 
+    kicad_mod.append(RectLine(start=[float(silk[0]["a"])-0.25, float(silk[0]["b"]) - 0.25],
                      end=[float(silk[0]["c"])+0.25, float(silk[0]["d"]) + 0.25], layer='F.CrtYd'))
 
     # create pads
     for pads in coordinates:
         # pprint(pads)
         smm = (float(pads["Mask Diameter"]) - float(pads["Pad Diameter"])) / 2
-        if smm < 0 : 
+        if smm < 0 :
             smm = 0
-        pads["Y coord"] = str(- float(pads["Y coord"])) #invert Y coordinate
+        pads["Y coord"] = str(- float(pads["Y coord"]))  # invert Y coordinate
         kicad_mod.append(Pad(number=pads["Pin Number"], type=Pad.TYPE_SMT, shape=Pad.SHAPE_CIRCLE,
-                            at=[pads["X coord"], pads["Y coord"]], size=[pads["Pad Diameter"], pads["Pad Diameter"]], 
-                            layers=Pad.LAYERS_SMT, 
-                            solder_mask_margin=smm))
+                         at=[pads["X coord"], pads["Y coord"]], size=[pads["Pad Diameter"], pads["Pad Diameter"]], 
+                         layers=Pad.LAYERS_SMT,
+                         solder_mask_margin=smm))
 
     # add 3D model
     # kicad_mod.append(Model(filename="example.3dshapes/example_footprint.wrl",
