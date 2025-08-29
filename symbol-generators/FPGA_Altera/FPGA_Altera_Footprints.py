@@ -15,7 +15,6 @@ import sys
 from openpyxl import load_workbook
 # from pprint import pprint
 from KicadModTree import Footprint, KicadFileHandler, Text, RectLine, Line, Circle, Pad, Arc
-#from KicadModTree import *
 from datetime import datetime
 
 Kicad_Silk_layers = ['F.Fab', 'F.SilkS', 'B.Fab', 'B.SilkS']
@@ -39,8 +38,8 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
 
 # Read Footprint files and generate all Symbols with the available packages
     try:
-        fp = pandas.read_excel(footprintfile_name, sheet_name=None , header = 3, na_filter=False,
-                               dtype = str)  # column header are in row 1, load all sheets
+        fp = pandas.read_excel(footprintfile_name, sheet_name=None , header=3, na_filter=False,
+                               dtype=str)  # column header are in row 1, load all sheets
     except FileNotFoundError:
         sys.exit("The file " + footprintfile_name + " was not found.")
     sheet_names = list(fp.keys())                    # sheet names of the footprint file
@@ -77,17 +76,17 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
     #                        package-ball-coordinates-agilex-5-devices-and-agilex-3-devices.html")
 
     # set general values
-    kicad_mod.append(Text(type='reference', text='REF**', at=[0,0], layer='F.SilkS'))
+    kicad_mod.append(Text(type='reference', text='REF**', at=[0, 0], layer='F.SilkS'))
     kicad_mod.append(Text(type='value', text=footprint_name, at=[0, 3], layer='F.Fab'))
     kicad_mod.append(Text(type='user', text="${REFERENCE}", at=[0, -3], layer='F.Fab'))
     kicad_mod.append(Text(type='user', text="Package Coordinates: " + main_row_data[2], at=[0, -6], layer='F.Fab'))
     kicad_mod.append(Text(type='user', text="Package Drawing:" + main_row_data[3], at=[0, -9], layer='F.Fab'))
     kicad_mod.append(Text(type='user', text="Version :" + datetime.today().strftime('%Y%m%d'), at=[0, -12],
                      layer='F.Fab'))
-    kicad_mod.append(Text(type='user', text="Warranty : The KiCad libraries are provided in the hope that they will"+
+    kicad_mod.append(Text(type='user', text="Warranty : The KiCad libraries are provided in the hope that they will" +
                      "be useful, but are provided without warranty of any kind, express or implied.", at=[0, -15],
                      layer='F.Fab'))
-    
+
     # create silscreen
     for s in silk:
         if s["layer"] not in Kicad_Silk_layers:
@@ -116,7 +115,7 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
             smm = 0
         pads["Y coord"] = str(- float(pads["Y coord"]))  # invert Y coordinate
         kicad_mod.append(Pad(number=pads["Pin Number"], type=Pad.TYPE_SMT, shape=Pad.SHAPE_CIRCLE,
-                         at=[pads["X coord"], pads["Y coord"]], size=[pads["Pad Diameter"], pads["Pad Diameter"]], 
+                         at=[pads["X coord"], pads["Y coord"]], size=[pads["Pad Diameter"], pads["Pad Diameter"]],
                          layers=Pad.LAYERS_SMT,
                          solder_mask_margin=smm))
 
