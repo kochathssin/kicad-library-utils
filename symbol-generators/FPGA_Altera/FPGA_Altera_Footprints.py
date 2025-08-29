@@ -14,12 +14,13 @@ import pandas
 import sys
 from openpyxl import load_workbook
 # from pprint import pprint
-from KicadModTree import Footprint, KicadFileHandler, Text, RectLine, Line, Circle, Pad, Arc
+from KicadModTree import Footprint, KicadFileHandler, Text, RectLine, Line, Circle, Pad, Arc, Model
 from datetime import datetime
 
 Kicad_Silk_layers = ['F.Fab', 'F.SilkS', 'B.Fab', 'B.SilkS']
 mainfilename = "FPGA_Altera_Agilex_Footprints.xlsx"
 Altera_Package_Path = "Altera_Package_Files/"
+output_foldername = "FPGA_Altera.pretty/"
 
 # -----------------------------
 print("Loading Main Footprint Excel Sheet...")
@@ -120,9 +121,9 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
                          solder_mask_margin=smm))
 
     # add 3D model
-    # kicad_mod.append(Model(filename="example.3dshapes/example_footprint.wrl",
-    #                       at=[0, 0, 0], scale=[1, 1, 1], rotate=[0, 0, 0]))
+    kicad_mod.append(Model(filename="${KICAD9_3DMODEL_DIR}/" + footprint_name + ".wrl",
+                           at=[0, 0, 0], scale=[1, 1, 1], rotate=[0, 0, 0]))
 
     # output kicad model
     file_handler = KicadFileHandler(kicad_mod)
-    file_handler.writeFile(footprint_name + '.kicad_mod')
+    file_handler.writeFile(output_foldername + footprint_name + '.kicad_mod')

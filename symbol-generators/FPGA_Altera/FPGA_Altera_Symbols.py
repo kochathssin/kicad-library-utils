@@ -28,8 +28,8 @@ sys.path.insert(0, '../../common')
 from kicad_sym import KicadLibrary, KicadSymbol, Pin, Rectangle, mil_to_mm, Text, TextEffect, AltFunction
 from openpyxl import load_workbook
 
-Symbol_path = "Agilex_5E_Symbol_Files/"
-libname = "FPGA_Altera_Agilex_5E"
+Symbol_path = "Agilex_3C_Symbol_Files/"
+libname = "FPGA_Altera_Agilex_3C"
 footprintlibname = "FPGA_Altera_Agilex"
 footprintfilename = "FPGA_Altera_Agilex_Footprints.xlsx"
 
