@@ -35,7 +35,7 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
     print("Footprint:", main_row_data[0] + " -", footprint_name)
     footprintfile_name = Altera_Package_Path+footprint_name + ".xlsx"
 
-# Read Footprint files and generate all Symbols with the avaialble packages
+# Read Footprint files and generate all Symbols with the available packages
     try:
         fp = pandas.read_excel(footprintfile_name,sheet_name=None , header = 3, na_filter=False,
                                    dtype = str) # column header are in row 1, load all sheets
@@ -48,9 +48,9 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
     for sheets in sheet_names:                         # check if the footprint is in Symbolfile sheetname
        if "Top View - XY" in sheets:
            reader = fp[sheets].to_dict('records')
-           koordinates = list(reader)
-           # print("Koorindates")
-           # pprint(koordinates[0])
+           coordinates = list(reader)
+           # print("coorindates")
+           # pprint(coordinates[0])
        if "Mechanics" in sheets:
            reader = fp[sheets].to_dict('records')
            silk = list(reader)
@@ -71,8 +71,8 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
     kicad_mod.setDescription(footprint_name)
     kicad_mod.setAttribute("smd")
     kicad_mod.setTags("Altera FPGA")
-    # kicad_mod.setProperty("Datasheet","https://www.intel.com/content/www/us/en/content-details/825670/m16a-896-"+
-                             package-ball-coordinates-agilex-5-devices-and-agilex-3-devices.html")
+    # kicad_mod.setProperty("Datasheet","https://www.intel.com/content/www/us/en/content-details/825670/m16a-896-
+    #                        package-ball-coordinates-agilex-5-devices-and-agilex-3-devices.html")
 
     # set general values
     kicad_mod.append(Text(type='reference', text='REF**', at=[0,0], layer='F.SilkS'))
@@ -82,7 +82,7 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
     kicad_mod.append(Text(type='user', text="Package Drawing:" + main_row_data[3], at=[0, -9], layer='F.Fab'))
     kicad_mod.append(Text(type='user', text="Version :" + datetime.today().strftime('%Y%m%d'), at=[0, -12],
                      layer='F.Fab'))
-    kicad_mod.append(Text(type='user', text="Waranty : The KiCad libraries are provided in the hope that they will"+
+    kicad_mod.append(Text(type='user', text="Warranty : The KiCad libraries are provided in the hope that they will"+
                      "be useful, but are provided without warranty of any kind, express or implied.", at=[0, -15],
                      layer='F.Fab'))
     
@@ -108,7 +108,7 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
                      end=[float(silk[0]["c"])+0.25, float(silk[0]["d"]) + 0.25], layer='F.CrtYd'))
 
     # create pads
-    for pads in koordinates:
+    for pads in coordinates:
         # pprint(pads)
         smm = (float(pads["Mask Diameter"]) - float(pads["Pad Diameter"])) / 2
         if smm < 0 : 
