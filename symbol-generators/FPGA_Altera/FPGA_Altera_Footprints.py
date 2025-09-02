@@ -3,6 +3,8 @@
 # Altera Agilex Footprint Generator for Kicad 9.0.4
 #
 # Version 1.0 22.08.2025 Rolf Richter
+# Version 1.1 02.09.2025 RR - updated to new KicadModTree 
+#                             Pip install KicadModTree is loading an old version 
 #
 # --------------------------------------------------
 # Reference:
@@ -12,10 +14,18 @@
 
 import pandas
 import sys
+import os
+import string
 from openpyxl import load_workbook
 # from pprint import pprint
-from KicadModTree import Footprint, KicadFileHandler, Text, RectLine, Line, Circle, Pad, Arc, Model
+
+sys.path.insert(0, '../../../kicad-footprint-generator/src/')          # kilibs
+sys.path.insert(0, '../../../kicad-footprint-generator/')          # Scripts
+sys.path.insert(0, '../../../kicad-footprint-generator/KicadModTree/nodes')          # Footprint_type
+from KicadModTree import Footprint, FootprintType, KicadFileHandler, Text, RectLine, Line, Circle, Pad, Arc, Model, Property
 from datetime import datetime
+
+
 
 Kicad_Silk_layers = ['F.Fab', 'F.SilkS', 'B.Fab', 'B.SilkS']
 mainfilename = "FPGA_Altera_Agilex_Footprints.xlsx"
@@ -69,25 +79,39 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
     #      Thomas%20Pointhuber
 
     # init kicad footprint
-    kicad_mod = Footprint(footprint_name)
+    kicad_mod = Footprint(footprint_name,FootprintType.SMD)
     kicad_mod.setDescription(footprint_name)
-    kicad_mod.setAttribute("smd")
-    kicad_mod.setTags("Altera FPGA")
+    # kicad_mod.setTags("Altera FPGA")
     # kicad_mod.setProperty("Datasheet","https://www.intel.com/content/www/us/en/content-details/825670/m16a-896-
     #                        package-ball-coordinates-agilex-5-devices-and-agilex-3-devices.html")
 
     # set general values
-    kicad_mod.append(Text(type='reference', text='REF**', at=[0, 0], layer='F.SilkS'))
-    kicad_mod.append(Text(type='value', text=footprint_name, at=[0, 3], layer='F.Fab'))
-    kicad_mod.append(Text(type='user', text="${REFERENCE}", at=[0, -3], layer='F.Fab'))
-    kicad_mod.append(Text(type='user', text="Package Coordinates: " + main_row_data[2], at=[0, -6], layer='F.Fab'))
-    kicad_mod.append(Text(type='user', text="Package Drawing:" + main_row_data[3], at=[0, -9], layer='F.Fab'))
-    kicad_mod.append(Text(type='user', text="Version :" + datetime.today().strftime('%Y%m%d'), at=[0, -12],
-                     layer='F.Fab'))
-    kicad_mod.append(Text(type='user', text="Warranty : The KiCad libraries are provided in the hope that they will" +
-                     "be useful, but are provided without warranty of any kind, express or implied.", at=[0, -15],
-                     layer='F.Fab'))
-
+        # Text
+    pkgX = int(float(silk[0]["a"]) * -2)
+    pkgY = int(float(silk[0]["b"]) * -2)   
+    s1 = [1.0, 1.0]
+    t1 = 0.15 * s1[0]
+    if pkgX < 4.3 and pkgY > pkgX:
+        s2 = [min(1.0, round(pkgY / 4.3, 2))] * 2  # Y size is greater, so rotate F.Fab reference
+        fFabRefRot = -90
+    else:
+        s2 = [min(1.0, round(pkgX / 4.3, 2))] * 2
+        fFabRefRot = 0        
+    t2 = 0.15 * s2[0]
+    kicad_mod.append(Property(name=Property.REFERENCE, text="REF**", at=[0, 0],
+                    layer="F.SilkS", size=s1, thickness=t1))
+    kicad_mod.append(Property(name=Property.VALUE, text=footprint_name, at=[0, 3],
+                    layer="F.Fab", size=s1, thickness=t1))
+    kicad_mod.append(Text(text='${REFERENCE}', at=[0, 0],
+                      layer="F.Fab", size=s2, thickness=t2, rotation=fFabRefRot))
+    
+    # kicad_mod.append(Text(text=footprint_name, at=[0, 3], layer='F.Fab'))
+    # kicad_mod.append(Text(text="Package Coordinates: " + main_row_data[2], at=[0, -6], layer='F.Fab'))
+    # kicad_mod.append(Text(text="Package Drawing:" + main_row_data[3], at=[0, -9], layer='F.Fab'))
+    # kicad_mod.append(Text(text="Version :" + datetime.today().strftime('%Y%m%d'), at=[0, -12], layer='F.Fab'))
+    kicad_mod.append(Text(text="Warranty : The KiCad libraries are provided in the hope that they will be useful" +
+                     "but are provided without warranty of any kind, express or implied.", at=[0, -3], layer='F.Fab'))
+  
     # create silscreen
     for s in silk:
         if s["layer"] not in Kicad_Silk_layers:
@@ -107,10 +131,11 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
     # create courtyard
     kicad_mod.append(RectLine(start=[float(silk[0]["a"])-0.25, float(silk[0]["b"]) - 0.25],
                      end=[float(silk[0]["c"])+0.25, float(silk[0]["d"]) + 0.25], layer='F.CrtYd'))
-
+    numpads = 0
     # create pads
     for pads in coordinates:
         # pprint(pads)
+        numpads += 1
         smm = (float(pads["Mask Diameter"]) - float(pads["Pad Diameter"])) / 2
         if smm < 0 :
             smm = 0
@@ -119,6 +144,22 @@ for row in mainsheet.iter_rows(min_row=3):        # skip header row
                          at=[pads["X coord"], pads["Y coord"]], size=[pads["Pad Diameter"], pads["Pad Diameter"]],
                          layers=Pad.LAYERS_SMT,
                          solder_mask_margin=smm))
+
+    description_parts = [
+            # device_config.metadata.description,
+            f"{pkgX}x{pkgY}mm",
+            f"{numpads} Ball",
+            #            f"{sdesc}{layoutX}x{layoutY} Layout",
+            # f"{pdesc}mm Pitch",
+            f"generated with kicad-footprint-generator {os.path.basename(__file__)}",
+            f"Datasheet: {main_row_data[2]}",
+    ]
+    kicad_mod.description = ", ".join(description_parts)
+
+    kicad_mod.tags = ["BGA", str(numpads)]
+    kicad_mod.tags += "1"                   # device_config.metadata.compatible_mpns
+    packagename = [main_row_data[0]]
+    kicad_mod.tags += packagename      # device_config.metadata.additional_tags // Package name
 
     # add 3D model
     kicad_mod.append(Model(filename="${KICAD9_3DMODEL_DIR}/" + footprint_name + ".wrl",
