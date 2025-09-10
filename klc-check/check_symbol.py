@@ -36,7 +36,7 @@ class SymbolCheck:
         selected_rules: Optional[List[str]] = None,
         excluded_rules: Optional[List[str]] = None,
         verbosity: Verbosity = Verbosity.NONE,
-        enable_exceptions: bool = False,
+        disable_exceptions: bool = False,
         footprints=None,
         use_color: bool = True,
         no_warnings: bool = False,
@@ -46,7 +46,7 @@ class SymbolCheck:
         self.footprints = footprints
         self.printer = PrintColor(use_color=use_color)
         self.verbosity: Verbosity = verbosity
-        self.enable_exceptions: bool = enable_exceptions
+        self.disable_exceptions: bool = disable_exceptions
         self.metrics: List[str] = []
         self.no_warnings: bool = no_warnings
         self.log: bool = log
@@ -116,17 +116,19 @@ class SymbolCheck:
             klc_rule_re = re.compile(r'(KLC_)([^_]+)_*(.?)$')
             exception_notes = ""
             
-            for p in symbol.properties:
-                mateches = klc_rule_re.match(p.name)
-                if mateches == None:
-                    mateches = []
-                else:
-                    mateches = mateches.groups()
+            if not self.disable_exceptions:
                 
-                if len(mateches) > 0 and mateches[1] == rule.name:
-                    self.exceptions_map += mateches
-                    exception_notes += mateches[2] + ": " + str(p.value) + "; "
+                for p in symbol.properties:
+                    mateches = klc_rule_re.match(p.name)
+                    if mateches == None:
+                        mateches = []
+                    else:
+                        mateches = mateches.groups()
                     
+                    if len(mateches) > 0 and mateches[1] == rule.name:
+                        self.exceptions_map += mateches
+                        exception_notes += mateches[2] + ": " + str(p.value) + "; "
+                        
                 # self.printer.white(str(exception_note_list))
             
             
@@ -148,15 +150,14 @@ class SymbolCheck:
 
                 # Check for exception and print if wanted
                 if len(self.exceptions_map) > 0:
-                    if self.enable_exceptions:
-                        
-                        exceptionMsg = (f"Exception {symbol.libname}:{symbol.name}, " + 
-                                        f"Rule: {rule.name} - {rule.url}, " +
-                                        f"Note: {exception_notes}")
-                        
-                        self.printer.yellow(exceptionMsg, indentation=2)
-                        
-                        junit_case.add_result(Severity.INFO, junit.JUnitResult(exceptionMsg))
+                    
+                    exceptionMsg = (f"Exception {symbol.libname}:{symbol.name}, " + 
+                                    f"Rule: {rule.name} - {rule.url}, " +
+                                    f"Note: {exception_notes}")
+                    
+                    self.printer.yellow(exceptionMsg, indentation=2)
+                    
+                    junit_case.add_result(Severity.INFO, junit.JUnitResult(exceptionMsg))
                         
                 else:
                     self.printer.yellow(
@@ -270,7 +271,7 @@ def worker(
     selected_rules,
     excluded_rules,
     verbosity: Verbosity,
-    enable_exceptions,
+    disable_exceptions,
     footprints,
     args,
     i=0,
@@ -280,7 +281,7 @@ def worker(
         selected_rules,
         excluded_rules,
         verbosity,
-        enable_exceptions,
+        disable_exceptions,
         footprints,
         not args.nocolor,
         no_warnings=args.nowarnings,
@@ -357,7 +358,7 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "-x",
-        "--enable_exceptions",
+        "--disable_exceptions",
         help=(
             "Enable exceptions output. -x shows brief information"
         ),
@@ -416,10 +417,10 @@ if __name__ == "__main__":
         verbosity = Verbosity(args.verbose)
     KLCRule.verbosity = verbosity
 
-    # Set enable_exceptions globally
-    enable_exceptions = False
-    if args.enable_exceptions:
-        enable_exceptions = args.enable_exceptions
+    # Set disable_exceptions globally
+    disable_exceptions = False
+    if args.disable_exceptions:
+        disable_exceptions = args.disable_exceptions
 
     # check if a footprints dir was passed
     footprints = args.footprints
@@ -465,7 +466,7 @@ if __name__ == "__main__":
                 selected_rules,
                 excluded_rules,
                 verbosity,
-                enable_exceptions,
+                disable_exceptions,
                 footprints,
                 args,
                 i,
