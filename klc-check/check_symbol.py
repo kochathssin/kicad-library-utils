@@ -118,7 +118,7 @@ class SymbolCheck:
 
                 for p in symbol.properties:
                     mateches = klc_rule_re.match(p.name)
-                    if mateches == None:
+                    if mateches is None:
                         mateches = []
                     else:
                         mateches = mateches.groups()
