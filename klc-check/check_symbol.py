@@ -111,27 +111,27 @@ class SymbolCheck:
         for rule in self.rules:
             rule.footprints_dir = self.footprints
             rule = rule(symbol)
-            
+
             # check if there is an exception for this rule
             klc_rule_re = re.compile(r'(KLC_)([^_]+)_*(.?)$')
             exception_notes = ""
-            
+
             if not self.disable_exceptions:
-                
+
                 for p in symbol.properties:
                     mateches = klc_rule_re.match(p.name)
                     if mateches == None:
                         mateches = []
                     else:
                         mateches = mateches.groups()
-                    
+
                     if len(mateches) > 0 and mateches[1] == rule.name:
                         self.exceptions_map += mateches
                         exception_notes += mateches[2] + ": " + str(p.value) + "; "
-                        
+
                 # self.printer.white(str(exception_note_list))
-            
-            
+
+
             if self.verbosity.value > Verbosity.HIGH.value:
                 self.printer.white("Checking rule " + rule.name)
             rule.check(exception=self.exceptions_map)
@@ -150,15 +150,15 @@ class SymbolCheck:
 
                 # Check for exception and print if wanted
                 if len(self.exceptions_map) > 0:
-                    
+
                     exceptionMsg = (f"Exception {symbol.libname}:{symbol.name}, " + 
                                     f"Rule: {rule.name} - {rule.url}, " +
                                     f"Note: {exception_notes}")
-                    
+
                     self.printer.yellow(exceptionMsg, indentation=2)
-                    
+
                     junit_case.add_result(Severity.INFO, junit.JUnitResult(exceptionMsg))
-                        
+
                 else:
                     self.printer.yellow(
                         "Violating " + rule.name + " - " + rule.url, indentation=2
