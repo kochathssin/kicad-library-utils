@@ -109,10 +109,14 @@ class SymbolCheck:
         for rule in self.rules:
             rule.footprints_dir = self.footprints
             rule = rule(symbol)
+            
+            # check if there is an exception for this rule
+            klc_exc = symbol.get_property(f"KLC_{rule.name}")
 
+        
             if self.verbosity.value > Verbosity.HIGH.value:
                 self.printer.white("Checking rule " + rule.name)
-            rule.check()
+            rule.check(exception=klc_exc)
 
             if self.no_warnings and not rule.hasErrors():
                 continue
@@ -128,7 +132,6 @@ class SymbolCheck:
 
                 # Check for exception and print if wanted
 
-                klc_exc = symbol.get_property(f"KLC_{rule.name}")
                 if klc_exc and self.enable_exceptions:
                     self.printer.yellow(f"Exception {symbol.libname}:{symbol.name}, " +
                                         f"Rule: {rule.name} - {rule.url}, " +

@@ -124,6 +124,10 @@ class KLCRuleBase:
 
     verbosity: Verbosity = Verbosity.NONE
     logEntries: List[KLCRuleLogItem] = []
+    
+    # This Function should be obveriden by the rule check
+    def check(self, exception = None) -> bool:
+        return False
 
     @property
     def name(self) -> str:
