@@ -34,7 +34,7 @@ class SymbolCheck:
         selected_rules: Optional[List[str]] = None,
         excluded_rules: Optional[List[str]] = None,
         verbosity: Verbosity = Verbosity.NONE,
-        exceptions: bool = False,
+        enable_exceptions: bool = False,
         footprints=None,
         use_color: bool = True,
         no_warnings: bool = False,
@@ -44,7 +44,7 @@ class SymbolCheck:
         self.footprints = footprints
         self.printer = PrintColor(use_color=use_color)
         self.verbosity: Verbosity = verbosity
-        self.exceptions: bool = exceptions
+        self.enable_exceptions: bool = enable_exceptions
         self.metrics: List[str] = []
         self.no_warnings: bool = no_warnings
         self.log: bool = log
@@ -129,14 +129,12 @@ class SymbolCheck:
                 # Check for exception and print if wanted
 
                 klc_exc = symbol.get_property(f"KLC_{rule.name}")
-                if klc_exc:
-                    if self.exceptions:
-                        self.printer.yellow(f"Exception {symbol.libname}:{symbol.name}, " +
-                                            f"Rule: {rule.name} - {rule.url}, " +
-                                            f"Note: {str(klc_exc.value)}",
-                                            indentation=2)
-                        rule.printOutput(self.printer, self.verbosity)
-                    continue
+                if klc_exc and self.enable_exceptions:
+                    self.printer.yellow(f"Exception {symbol.libname}:{symbol.name}, " +
+                                        f"Rule: {rule.name} - {rule.url}, " +
+                                        f"Note: {str(klc_exc.value)}",
+                                        indentation=2)
+                    rule.printOutput(self.printer, self.verbosity)
 
                 self.printer.yellow(
                     "Violating " + rule.name + " - " + rule.url, indentation=2
@@ -249,7 +247,7 @@ def worker(
     selected_rules,
     excluded_rules,
     verbosity: Verbosity,
-    exceptions,
+    enable_exceptions,
     footprints,
     args,
     i=0,
@@ -259,7 +257,7 @@ def worker(
         selected_rules,
         excluded_rules,
         verbosity,
-        exceptions,
+        enable_exceptions,
         footprints,
         not args.nocolor,
         no_warnings=args.nowarnings,
@@ -336,7 +334,7 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "-x",
-        "--exceptions",
+        "--enable_exceptions",
         help=(
             "Enable exceptions output. -x shows brief information"
         ),
@@ -395,10 +393,10 @@ if __name__ == "__main__":
         verbosity = Verbosity(args.verbose)
     KLCRule.verbosity = verbosity
 
-    # Set exceptions globally
-    exceptions = False
-    if args.exceptions:
-        exceptions = args.exceptions
+    # Set enable_exceptions globally
+    enable_exceptions = False
+    if args.enable_exceptions:
+        enable_exceptions = args.enable_exceptions
 
     # check if a footprints dir was passed
     footprints = args.footprints
@@ -444,7 +442,7 @@ if __name__ == "__main__":
                 selected_rules,
                 excluded_rules,
                 verbosity,
-                exceptions,
+                enable_exceptions,
                 footprints,
                 args,
                 i,
