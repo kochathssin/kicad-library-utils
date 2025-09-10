@@ -124,9 +124,6 @@ class KLCRuleBase:
 
     verbosity: Verbosity = Verbosity.NONE
     logEntries: List[KLCRuleLogItem] = []
-    # This Function should be obveriden by the rule check
-    def check(self, exception = None) -> bool:
-        return False
 
     @property
     def name(self) -> str:
@@ -202,7 +199,7 @@ class KLCRuleBase:
     def success(self, msg: str) -> None:
         self.logEntries.append(KLCRuleLogItem(Severity.SUCCESS, msg))
 
-    def check(self, component) -> None:
+    def check(self, component, exception = None) -> None:
         raise NotImplementedError("The check method must be implemented")
 
     def fix(self, component) -> None:
