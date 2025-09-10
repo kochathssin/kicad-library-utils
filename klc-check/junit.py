@@ -131,7 +131,8 @@ class JUnitReport:
                         )
 
                         failure_type = (
-                            "FAILURE" if severity == Severity.ERROR else "WARNING" if severity == Severity.WARNING else "Info"
+                            "FAILURE" if severity == Severity.ERROR else 
+                            "WARNING" if severity == Severity.WARNING else "Info"
                         )
 
                         # we remove duplicates, while preserving the order of the list,
