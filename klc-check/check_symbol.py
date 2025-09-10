@@ -54,7 +54,7 @@ class SymbolCheck:
         self.error_count: int = 0
         self.warning_count: int = 0
         self.junit_cases = []
-        self.exceptions_map = {}
+        self.exceptions_map = []
 
         # build a list of rules to work with
         self.rules: List[KLCRule] = []
