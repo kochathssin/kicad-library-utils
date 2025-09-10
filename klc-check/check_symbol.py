@@ -149,7 +149,7 @@ class SymbolCheck:
                 # Check for exception and print if wanted
                 if len(self.exceptions_map) > 0:
 
-                    exceptionMsg = (f"Exception {symbol.libname}:{symbol.name}, " + 
+                    exceptionMsg = (f"Exception {symbol.libname}:{symbol.name}, " +
                                     f"Rule: {rule.name} - {rule.url}, " +
                                     f"Note: {exception_notes}")
 
