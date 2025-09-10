@@ -6,7 +6,6 @@ import queue
 import re
 import sys
 import time
-from enum import Enum
 import traceback
 from dataclasses import dataclass
 from functools import lru_cache
@@ -26,7 +25,6 @@ from print_color import PrintColor
 from rulebase import Verbosity, logError
 from rules_symbol import get_all_symbol_rules
 from rules_symbol.rule import KLCRule
-import junit
 
 from rulebase import Severity
 
