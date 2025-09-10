@@ -6,6 +6,7 @@ import queue
 import re
 import sys
 import time
+from enum import Enum
 import traceback
 from dataclasses import dataclass
 from functools import lru_cache
@@ -27,6 +28,7 @@ from rules_symbol import get_all_symbol_rules
 from rules_symbol.rule import KLCRule
 import junit
 
+from rulebase import Severity
 
 class SymbolCheck:
     def __init__(
@@ -111,12 +113,27 @@ class SymbolCheck:
             rule = rule(symbol)
             
             # check if there is an exception for this rule
-            klc_exc = symbol.get_property(f"KLC_{rule.name}")
-
-        
+            klc_rule_re = re.compile(r'(KLC_)([^_]+)_*(.?)$')
+            exception_list = []
+            exception_notes = ""
+            
+            for p in symbol.properties:
+                mateches = klc_rule_re.match(p.name)
+                if mateches == None:
+                    mateches = []
+                else:
+                    mateches = mateches.groups()
+                
+                if len(mateches) > 0 and mateches[1] == rule.name:
+                    exception_list += mateches
+                    exception_notes += mateches[2] + ": " + str(p.value) + "; "
+                    
+                # self.printer.white(str(exception_note_list))
+            
+            
             if self.verbosity.value > Verbosity.HIGH.value:
                 self.printer.white("Checking rule " + rule.name)
-            rule.check(exception=klc_exc)
+            rule.check(exception=exception_list)
 
             if self.no_warnings and not rule.hasErrors():
                 continue
@@ -131,17 +148,21 @@ class SymbolCheck:
                     first = False
 
                 # Check for exception and print if wanted
-
-                if klc_exc and self.enable_exceptions:
-                    self.printer.yellow(f"Exception {symbol.libname}:{symbol.name}, " +
+                if len(exception_list) > 0:
+                    if self.enable_exceptions:
+                        
+                        exceptionMsg = (f"Exception {symbol.libname}:{symbol.name}, " + 
                                         f"Rule: {rule.name} - {rule.url}, " +
-                                        f"Note: {str(klc_exc.value)}",
-                                        indentation=2)
-                    rule.printOutput(self.printer, self.verbosity)
-
-                self.printer.yellow(
-                    "Violating " + rule.name + " - " + rule.url, indentation=2
-                )
+                                        f"Note: {exception_notes}")
+                        
+                        self.printer.yellow(exceptionMsg, indentation=2)
+                        
+                        junit_case.add_result(Severity.INFO, junit.JUnitResult(exceptionMsg))
+                        
+                else:
+                    self.printer.yellow(
+                        "Violating " + rule.name + " - " + rule.url, indentation=2
+                    )
 
                 junit.add_klc_rule_results(junit_case, rule)
                 rule.printOutput(self.printer, self.verbosity)
