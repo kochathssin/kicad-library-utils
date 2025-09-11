@@ -131,7 +131,7 @@ class JUnitReport:
                         )
 
                         failure_type = (
-                            "FAILURE" if severity == Severity.ERROR else 
+                            "FAILURE" if severity == Severity.ERROR else
                             "WARNING" if severity == Severity.WARNING else "Info"
                         )
 

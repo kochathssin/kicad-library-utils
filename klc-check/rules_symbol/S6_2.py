@@ -436,7 +436,7 @@ class Rule(KLCRule):
 
     def check(self, exception=None) -> bool:
         # Check for extra fields. How? TODO
-        extraFields = False
+        #extraFields = False
 
         return any(
             [
