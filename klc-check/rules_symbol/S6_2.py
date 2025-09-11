@@ -204,7 +204,11 @@ class Rule(KLCRule):
 
         # iterate over all fields
         for field in self.component.properties:
-            if field.name not in ALLOWED_FIELDS and not field.is_private() and not klc_rule_re.match(field.name):
+            if (
+                field.name not in ALLOWED_FIELDS
+                and not field.is_private()
+                and not klc_rule_re.match(field.name)
+            ):
                 self.warning(f"Found a unexpected property with the name {field.name}")
                 fail = True
 
