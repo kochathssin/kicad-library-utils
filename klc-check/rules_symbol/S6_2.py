@@ -201,7 +201,7 @@ class Rule(KLCRule):
 
         # This is used to look if the field is a KLC rule exception
         klc_rule_re = re.compile(r"(KLC_)([^_]+)_*(.?)$")
-        
+
         # iterate over all fields
         for field in self.component.properties:
             if field.name not in ALLOWED_FIELDS and not field.is_private() and not klc_rule_re.match(field.name):
