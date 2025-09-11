@@ -25,7 +25,6 @@ from print_color import PrintColor
 from rulebase import Verbosity, logError, Severity
 from rules_symbol import get_all_symbol_rules
 from rules_symbol.rule import KLCRule
-from rulebase import Severity
 
 
 class SymbolCheck:
