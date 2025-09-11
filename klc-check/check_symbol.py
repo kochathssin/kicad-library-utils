@@ -52,7 +52,6 @@ class SymbolCheck:
         self.error_count: int = 0
         self.warning_count: int = 0
         self.junit_cases = []
-        self.exceptions_map = []
 
         # build a list of rules to work with
         self.rules: List[KLCRule] = []
@@ -113,6 +112,7 @@ class SymbolCheck:
             # check if there is an exception for this rule
             klc_rule_re = re.compile(r'(KLC_)([^_]+)_*(.?)$')
             exception_notes = ""
+            exceptions_map = []
 
             if not self.disable_exceptions:
 
@@ -124,15 +124,12 @@ class SymbolCheck:
                         mateches = mateches.groups()
 
                     if len(mateches) > 0 and mateches[1] == rule.name:
-                        self.exceptions_map += mateches
+                        exceptions_map += mateches
                         exception_notes += mateches[2] + ": " + str(p.value) + "; "
-
-                # self.printer.white(str(exception_note_list))
-
 
             if self.verbosity.value > Verbosity.HIGH.value:
                 self.printer.white("Checking rule " + rule.name)
-            rule.check(exception=self.exceptions_map)
+            rule.check(exception=exceptions_map)
 
             if self.no_warnings and not rule.hasErrors():
                 continue
@@ -147,7 +144,7 @@ class SymbolCheck:
                     first = False
 
                 # Check for exception and print if wanted
-                if len(self.exceptions_map) > 0:
+                if len(exceptions_map) > 0:
 
                     exceptionMsg = (f"Exception {symbol.libname}:{symbol.name}, " +
                                     f"Rule: {rule.name} - {rule.url}, " +
