@@ -62,6 +62,7 @@ ALLOWED_FIELDS = frozenset(
         "ki_fp_filters",
     ]
 )
+# KLC_ is allowed as prefix for fields and is check with a RegEx match in the code
 
 
 class Rule(KLCRule):
@@ -198,9 +199,12 @@ class Rule(KLCRule):
     def checkExtraFields(self) -> bool:
         fail = False
 
+        # This is used to look if the field is a KLC rule exception
+        klc_rule_re = re.compile(r"(KLC_)([^_]+)_*(.?)$")
+        
         # iterate over all fields
         for field in self.component.properties:
-            if field.name not in ALLOWED_FIELDS and not field.is_private():
+            if field.name not in ALLOWED_FIELDS and not field.is_private() and not klc_rule_re.match(field.name):
                 self.warning(f"Found a unexpected property with the name {field.name}")
                 fail = True
 
