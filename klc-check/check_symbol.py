@@ -159,7 +159,8 @@ class SymbolCheck:
 
                 else:
                     self.printer.yellow(
-                        "Violating " + checkRule.name + " - " + checkRule.url, indentation=2
+                        "Violating " + checkRule.name + " - " + checkRule.url,
+                        indentation=2,
                     )
 
                 junit.add_klc_rule_results(junit_case, checkRule)
