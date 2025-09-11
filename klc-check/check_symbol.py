@@ -109,7 +109,7 @@ class SymbolCheck:
             rule = rule(symbol)
 
             # check if there is an exception for this rule
-            klc_rule_re = re.compile(r'(KLC_)([^_]+)_*(.?)$')
+            klc_rule_re = re.compile(r"(KLC_)([^_]+)_*(.?)$")
             exception_notes = ""
             exceptions_map = []
 
@@ -145,13 +145,17 @@ class SymbolCheck:
                 # Check for exception and print if wanted
                 if len(exceptions_map) > 0:
 
-                    exceptionMsg = (f"Exception {symbol.libname}:{symbol.name}, " +
-                                    f"Rule: {rule.name} - {rule.url}, " +
-                                    f"Note: {exception_notes}")
+                    exceptionMsg = (
+                        f"Exception {symbol.libname}:{symbol.name}, "
+                        + f"Rule: {rule.name} - {rule.url}, "
+                        + f"Note: {exception_notes}"
+                    )
 
                     self.printer.yellow(exceptionMsg, indentation=2)
 
-                    junit_case.add_result(Severity.INFO, junit.JUnitResult(exceptionMsg))
+                    junit_case.add_result(
+                        Severity.INFO, junit.JUnitResult(exceptionMsg)
+                    )
 
                 else:
                     self.printer.yellow(
@@ -353,10 +357,8 @@ if __name__ == "__main__":
     parser.add_argument(
         "-x",
         "--disable_exceptions",
-        help=(
-            "Enable exceptions output. -x shows brief information"
-        ),
-        action="store_true"
+        help=("Enable exceptions output. -x shows brief information"),
+        action="store_true",
     )
     parser.add_argument(
         "-s",
