@@ -110,6 +110,30 @@ def do_rulecheck(
 
     for rule in rules:
         rule = rule(module, args)
+        
+        
+        # check if there are exceptions for this rule
+        klc_rule_re = re.compile(r"(KLC_)([^_]+)_*(.?)$")
+        exception_notes = ""
+        exceptions_map = []
+
+        propertys = module._getArray(module.sexpr_data, "property")
+
+        for prop in propertys:
+            # printer.white("???" + str(prop))
+            mateches = klc_rule_re.match(prop[1])
+            if mateches:
+                mateches = mateches.groups()
+                if mateches[1] == rule.name:
+                    printer.white("AAA" + str(mateches))
+                    printer.white("BBB" + str(prop[1]) + ": " + str(prop[2])+ ";")
+                    
+                    exceptions_map.append([mateches[1], mateches[2], [str(prop[2])]])
+                    exception_notes += mateches[2] + ": " + str(prop[2]) + "; "
+                    
+                    printer.white("???" + str(exceptions_map))
+                    printer.white("???" + str(exception_notes))
+        
         if verbosity.value > Verbosity.HIGH.value:
             printer.white("Checking rule " + rule.name)
         rule.check()
