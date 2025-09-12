@@ -277,6 +277,11 @@ if args.verbose:
     verbosity = Verbosity(args.verbose)
 KLCRule.verbosity = verbosity
 
+# Set disable_exceptions globally
+disable_exceptions = False
+if args.disable_exceptions:
+    disable_exceptions = args.disable_exceptions
+
 # create a list of rules that should be checked
 if args.rule:
     selected_rules = args.rule.split(",")
