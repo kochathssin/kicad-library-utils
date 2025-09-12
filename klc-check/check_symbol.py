@@ -357,7 +357,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "-x",
         "--disable_exceptions",
-        help=("Enable exceptions output. -x shows brief information"),
+        help=("Disable exceptions output. -x will not check for exceptions"),
         action="store_true",
     )
     parser.add_argument(

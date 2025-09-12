@@ -225,6 +225,12 @@ parser.add_argument(
     action="count",
 )
 parser.add_argument(
+    "-x",
+    "--disable_exceptions",
+    help=("Disable exceptions output. -x will not check for exceptions"),
+    action="store_true",
+)
+parser.add_argument(
     "--exclude",
     help=(
         "Exclude a particular rule (or rules) to check against. Use comma separated"
