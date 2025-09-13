@@ -17,7 +17,7 @@ if common not in sys.path:
 import junit
 from kicad_mod import KicadMod
 from print_color import PrintColor
-from rulebase import Verbosity, logError
+from rulebase import Severity, Verbosity, logError
 from rules_footprint import get_all_footprint_rules
 from rules_footprint.rule import KLCRule
 
@@ -110,30 +110,26 @@ def do_rulecheck(
 
     for rule in rules:
         rule = rule(module, args)
-        
-        
+
         # check if there are exceptions for this rule
         klc_rule_re = re.compile(r"(KLC_)([^_]+)_*(.?)$")
         exception_notes = ""
         exceptions_map = []
 
-        propertys = module._getArray(module.sexpr_data, "property")
+        if not disable_exceptions:
 
-        for prop in propertys:
-            # printer.white("???" + str(prop))
-            mateches = klc_rule_re.match(prop[1])
-            if mateches:
-                mateches = mateches.groups()
-                if mateches[1] == rule.name:
-                    printer.white("AAA" + str(mateches))
-                    printer.white("BBB" + str(prop[1]) + ": " + str(prop[2])+ ";")
-                    
-                    exceptions_map.append([mateches[1], mateches[2], [str(prop[2])]])
-                    exception_notes += mateches[2] + ": " + str(prop[2]) + "; "
-                    
-                    printer.white("???" + str(exceptions_map))
-                    printer.white("???" + str(exception_notes))
-        
+            propertys = module._getArray(module.sexpr_data, "property")
+
+            for prop in propertys:
+                mateches = klc_rule_re.match(prop[1])
+                if mateches:
+                    mateches = mateches.groups()
+                    if mateches[1] == rule.name:
+                        exceptions_map.append(
+                            [mateches[1], mateches[2], [str(prop[2])]]
+                        )
+                        exception_notes += mateches[2] + ": " + str(prop[2]) + "; "
+
         if verbosity.value > Verbosity.HIGH.value:
             printer.white("Checking rule " + rule.name)
         rule.check()
@@ -152,7 +148,25 @@ def do_rulecheck(
                 printer.green("Checking footprint '{fp}':".format(fp=module.name))
                 first = False
 
-            printer.yellow("Violating " + rule.name + " - " + rule.url, indentation=2)
+            # Check for exception and print if wanted
+            if len(exceptions_map) > 0:
+                lib_name = os.path.basename(os.path.dirname(module.filename)).replace(
+                    ".pretty", ""
+                )
+                exceptionMsg = (
+                    f"Exception {lib_name}:{module.name}, "
+                    + f"Rule: {rule.name} - {rule.url}, "
+                    + f"Note: {exception_notes}"
+                )
+
+                printer.yellow(exceptionMsg, indentation=2)
+
+                junit_case.add_result(Severity.INFO, junit.JUnitResult(exceptionMsg))
+
+            else:
+                printer.yellow(
+                    "Violating " + rule.name + " - " + rule.url, indentation=2
+                )
 
             junit.add_klc_rule_results(junit_case, rule)
             rule.printOutput(printer, verbosity)
