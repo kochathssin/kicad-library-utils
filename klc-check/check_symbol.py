@@ -164,7 +164,11 @@ class SymbolCheck:
                     )
 
                 junit.add_klc_rule_results(junit_case, rule)
-                rule.printOutput(self.printer, self.verbosity, True if len(exceptions_map) > 0 else False)
+                rule.printOutput(
+                    self.printer,
+                    self.verbosity,
+                    True if len(exceptions_map) > 0 else False,
+                )
 
             if rule.hasErrors():
                 if self.log:
