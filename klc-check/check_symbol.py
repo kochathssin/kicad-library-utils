@@ -163,7 +163,7 @@ class SymbolCheck:
                         "Violating " + rule.name + " - " + rule.url, indentation=2
                     )
 
-                junit.add_klc_rule_results(junit_case, rule)
+                    junit.add_klc_rule_results(junit_case, rule)
                 rule.printOutput(
                     self.printer,
                     self.verbosity,
