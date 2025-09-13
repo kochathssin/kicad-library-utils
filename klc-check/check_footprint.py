@@ -161,7 +161,8 @@ def do_rulecheck(
                     + f"Note: {exception_notes}"
                 )
 
-                printer.yellow(exceptionMsg, indentation=2)
+                if verbosity.value == Verbosity.NORMAL.value:
+                    printer.yellow(exceptionMsg, indentation=2)
 
                 junit_case.add_result(Severity.INFO, junit.JUnitResult(exceptionMsg))
 
@@ -171,7 +172,7 @@ def do_rulecheck(
                 )
 
             junit.add_klc_rule_results(junit_case, rule)
-            rule.printOutput(printer, verbosity)
+            rule.printOutput(printer, verbosity, True if len(exceptions_map) > 0 else False)
 
         if rule.hasErrors():
             if args.log:
@@ -180,7 +181,7 @@ def do_rulecheck(
                 )
                 logError(args.log, rule.name, lib_name, module.name)
 
-            if args.fix:
+            if args.fix and len(exceptions_map) == 0:
                 if args.fixmore and rule.needsFixMore:
                     rule.fixmore()
                 rule.fix()
