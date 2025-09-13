@@ -118,9 +118,9 @@ def do_rulecheck(
 
         if not disable_exceptions:
 
-            propertys = module._getArray(module.sexpr_data, "property")
+            properties = module._getArray(module.sexpr_data, "property")
 
-            for prop in propertys:
+            for prop in properties:
                 mateches = klc_rule_re.match(prop[1])
                 if mateches:
                     mateches = mateches.groups()
