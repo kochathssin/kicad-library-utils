@@ -172,7 +172,9 @@ def do_rulecheck(
                 )
 
             junit.add_klc_rule_results(junit_case, rule)
-            rule.printOutput(printer, verbosity, True if len(exceptions_map) > 0 else False)
+            rule.printOutput(
+                printer, verbosity, True if len(exceptions_map) > 0 else False
+            )
 
         if rule.hasErrors():
             if args.log:
