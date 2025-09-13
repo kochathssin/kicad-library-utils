@@ -151,7 +151,8 @@ class SymbolCheck:
                         + f"Note: {exception_notes}"
                     )
 
-                    self.printer.yellow(exceptionMsg, indentation=2)
+                    if self.verbosity.value >= Verbosity.NORMAL.value:
+                        self.printer.yellow(exceptionMsg, indentation=2)
 
                     junit_case.add_result(
                         Severity.INFO, junit.JUnitResult(exceptionMsg)
@@ -163,7 +164,7 @@ class SymbolCheck:
                     )
 
                 junit.add_klc_rule_results(junit_case, rule)
-                rule.printOutput(self.printer, self.verbosity)
+                rule.printOutput(self.printer, self.verbosity, True if len(exceptions_map) > 0 else False)
 
             if rule.hasErrors():
                 if self.log:

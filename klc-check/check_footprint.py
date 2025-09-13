@@ -161,7 +161,7 @@ def do_rulecheck(
                     + f"Note: {exception_notes}"
                 )
 
-                if verbosity.value == Verbosity.NORMAL.value:
+                if verbosity.value >= Verbosity.NORMAL.value:
                     printer.yellow(exceptionMsg, indentation=2)
 
                 junit_case.add_result(Severity.INFO, junit.JUnitResult(exceptionMsg))
