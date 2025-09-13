@@ -125,14 +125,12 @@ def do_rulecheck(
             properties = module._getArray(module.sexpr_data, "property")
 
             for prop in properties:
-                mateches = klc_rule_re.match(prop[1])
-                if mateches:
-                    mateches = mateches.groups()
-                    if mateches[1] == rule.name:
-                        exceptions_map.append(
-                            [mateches[1], mateches[2], [str(prop[2])]]
-                        )
-                        exception_notes += mateches[2] + ": " + str(prop[2]) + "; "
+                matches = klc_rule_re.match(prop[1])
+                if matches:
+                    matches = matches.groups()
+                    if matches[1] == rule.name:
+                        exceptions_map.append([matches[1], matches[2], [str(prop[2])]])
+                        exception_notes += matches[2] + ": " + str(prop[2]) + "; "
 
         if verbosity.value > Verbosity.HIGH.value:
             printer.white("Checking rule " + rule.name)
