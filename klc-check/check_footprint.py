@@ -108,6 +108,10 @@ def do_rulecheck(
     wc = 0
     first = True
 
+    if not ("disable_exceptions" in globals()):
+        global disable_exceptions
+        disable_exceptions = False
+
     for rule in rules:
         rule = rule(module, args)
 
