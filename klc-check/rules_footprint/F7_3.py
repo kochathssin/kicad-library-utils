@@ -7,7 +7,7 @@ class Rule(KLCRule):
     NAMES = ["1", "A", "A1", "P1", "PAD1"]
     PAD_1_SHAPES = ["rect", "roundrect"]
 
-    def check(self) -> bool:
+    def check(self, exception=None) -> bool:
 
         # Skip checks for non THT parts
         if self.module.footprint_type != "through_hole":

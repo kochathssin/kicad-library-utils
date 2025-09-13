@@ -62,7 +62,7 @@ class Rule(KLCRule):
 
         return error
 
-    def check(self) -> bool:
+    def check(self, exception=None) -> bool:
         """
         Proceeds the checking of the rule.
         """

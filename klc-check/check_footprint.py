@@ -132,7 +132,7 @@ def do_rulecheck(
 
         if verbosity.value > Verbosity.HIGH.value:
             printer.white("Checking rule " + rule.name)
-        rule.check()
+        rule.check(exception=exceptions_map)
 
         # count errors
         if rule.hasErrors():

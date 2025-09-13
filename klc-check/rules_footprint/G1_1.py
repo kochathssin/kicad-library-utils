@@ -11,7 +11,7 @@ class Rule(KLCRule):
     PATTERN = re.compile("^[" + ALLOWED_CHARS + "]+$")
     FORBIDDEN = re.compile("([^" + ALLOWED_CHARS + "])+")
 
-    def check(self) -> bool:
+    def check(self, exception=None) -> bool:
         name = str(self.module.name).lower()
         if not self.PATTERN.match(name):
             self.error("Footprint name must contain only legal characters")

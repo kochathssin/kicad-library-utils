@@ -60,7 +60,7 @@ class Rule(KLCRule):
 
         return
 
-    def check(self):
+    def check(self, exception=None):
         """
         Proceeds the checking of the rule.
         """

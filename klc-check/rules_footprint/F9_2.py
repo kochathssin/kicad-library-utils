@@ -4,7 +4,7 @@ from rules_footprint.rule import KLCRule
 class Rule(KLCRule):
     """Footprint properties should be left to default values"""
 
-    def check(self) -> bool:
+    def check(self, exception=None) -> bool:
         """
         Proceeds the checking of the rule.
         """
