@@ -12,7 +12,7 @@ class Rule(KLCRule):
         self.smd_count: int = 0
         self.smd_paste_pad_count: int = 0
 
-    def check(self) -> bool:
+    def check(self, exception=None) -> bool:
         """
         Proceeds the checking of the rule.
         The following variables will be accessible after checking:

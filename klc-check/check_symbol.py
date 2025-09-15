@@ -151,7 +151,8 @@ class SymbolCheck:
                         + f"Note: {exception_notes}"
                     )
 
-                    self.printer.yellow(exceptionMsg, indentation=2)
+                    if self.verbosity.value >= Verbosity.NORMAL.value:
+                        self.printer.yellow(exceptionMsg, indentation=2)
 
                     junit_case.add_result(
                         Severity.INFO, junit.JUnitResult(exceptionMsg)
@@ -162,8 +163,12 @@ class SymbolCheck:
                         "Violating " + rule.name + " - " + rule.url, indentation=2
                     )
 
-                junit.add_klc_rule_results(junit_case, rule)
-                rule.printOutput(self.printer, self.verbosity)
+                    junit.add_klc_rule_results(junit_case, rule)
+                rule.printOutput(
+                    self.printer,
+                    self.verbosity,
+                    True if len(exceptions_map) > 0 else False,
+                )
 
             if rule.hasErrors():
                 if self.log:
@@ -357,7 +362,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "-x",
         "--disable_exceptions",
-        help=("Enable exceptions output. -x shows brief information"),
+        help=("Disable exceptions output. -x will not check for exceptions"),
         action="store_true",
     )
     parser.add_argument(

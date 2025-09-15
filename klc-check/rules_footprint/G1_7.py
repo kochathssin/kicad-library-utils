@@ -7,7 +7,7 @@ from rules_footprint.rule import KLCRule
 class Rule(KLCRule):
     """Library files must use Unix-style line endings (LF)"""
 
-    def check(self) -> bool:
+    def check(self, exception=None) -> bool:
 
         # Only perform this check on linux systems (i.e. Travis)
         # Windows automatically checks out with CR+LF line endings

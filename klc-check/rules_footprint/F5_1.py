@@ -303,7 +303,7 @@ class Rule(KLCRule):
                         ):
                             self.intersections.append({"pad": pad, "graph": graph})
 
-    def check(self) -> bool:
+    def check(self, exception=None) -> bool:
         """
         Proceeds the checking of the rule.
         The following variables will be accessible after checking:

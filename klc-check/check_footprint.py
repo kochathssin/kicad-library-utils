@@ -17,7 +17,7 @@ if common not in sys.path:
 import junit
 from kicad_mod import KicadMod
 from print_color import PrintColor
-from rulebase import Verbosity, logError
+from rulebase import Severity, Verbosity, logError
 from rules_footprint import get_all_footprint_rules
 from rules_footprint.rule import KLCRule
 
@@ -108,11 +108,33 @@ def do_rulecheck(
     wc = 0
     first = True
 
+    if not ("disable_exceptions" in globals()):
+        global disable_exceptions
+        disable_exceptions = False
+
     for rule in rules:
         rule = rule(module, args)
+
+        # check if there are exceptions for this rule
+        klc_rule_re = re.compile(r"(KLC_)([^_]+)_*(.?)$")
+        exception_notes = ""
+        exceptions_map = []
+
+        if not disable_exceptions:
+
+            properties = module._getArray(module.sexpr_data, "property")
+
+            for prop in properties:
+                matches = klc_rule_re.match(prop[1])
+                if matches:
+                    matches = matches.groups()
+                    if matches[1] == rule.name:
+                        exceptions_map.append([matches[1], matches[2], [str(prop[2])]])
+                        exception_notes += matches[2] + ": " + str(prop[2]) + "; "
+
         if verbosity.value > Verbosity.HIGH.value:
             printer.white("Checking rule " + rule.name)
-        rule.check()
+        rule.check(exception=exceptions_map)
 
         # count errors
         if rule.hasErrors():
@@ -128,10 +150,31 @@ def do_rulecheck(
                 printer.green("Checking footprint '{fp}':".format(fp=module.name))
                 first = False
 
-            printer.yellow("Violating " + rule.name + " - " + rule.url, indentation=2)
+            # Check for exception and print if wanted
+            if len(exceptions_map) > 0:
+                lib_name = os.path.basename(os.path.dirname(module.filename)).replace(
+                    ".pretty", ""
+                )
+                exceptionMsg = (
+                    f"Exception {lib_name}:{module.name}, "
+                    + f"Rule: {rule.name} - {rule.url}, "
+                    + f"Note: {exception_notes}"
+                )
 
-            junit.add_klc_rule_results(junit_case, rule)
-            rule.printOutput(printer, verbosity)
+                if verbosity.value >= Verbosity.NORMAL.value:
+                    printer.yellow(exceptionMsg, indentation=2)
+
+                junit_case.add_result(Severity.INFO, junit.JUnitResult(exceptionMsg))
+
+            else:
+                printer.yellow(
+                    "Violating " + rule.name + " - " + rule.url, indentation=2
+                )
+
+                junit.add_klc_rule_results(junit_case, rule)
+            rule.printOutput(
+                printer, verbosity, True if len(exceptions_map) > 0 else False
+            )
 
         if rule.hasErrors():
             if args.log:
@@ -140,7 +183,7 @@ def do_rulecheck(
                 )
                 logError(args.log, rule.name, lib_name, module.name)
 
-            if args.fix:
+            if args.fix and len(exceptions_map) == 0:
                 if args.fixmore and rule.needsFixMore:
                     rule.fixmore()
                 rule.fix()
@@ -201,6 +244,12 @@ parser.add_argument(
     action="count",
 )
 parser.add_argument(
+    "-x",
+    "--disable_exceptions",
+    help=("Disable exceptions output. -x will not check for exceptions"),
+    action="store_true",
+)
+parser.add_argument(
     "--exclude",
     help=(
         "Exclude a particular rule (or rules) to check against. Use comma separated"
@@ -246,6 +295,11 @@ verbosity: Verbosity = Verbosity.NONE
 if args.verbose:
     verbosity = Verbosity(args.verbose)
 KLCRule.verbosity = verbosity
+
+# Set disable_exceptions globally
+disable_exceptions = False
+if args.disable_exceptions:
+    disable_exceptions = args.disable_exceptions
 
 # create a list of rules that should be checked
 if args.rule:

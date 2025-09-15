@@ -224,7 +224,10 @@ class KLCRuleBase:
         self,
         printer: PrintColor,
         verbosity: Verbosity = Verbosity.NONE,
+        exception: bool = False,
     ) -> bool:
+        if exception:
+            return True
 
         # No violations
         if len(self.logEntries) == 0:

@@ -148,7 +148,7 @@ class Rule(KLCRule):
 
         return len(self.wrong_layers) > 0
 
-    def check(self) -> bool:
+    def check(self, exception=None) -> bool:
         """
         Proceeds the checking of the rule.
         The following variables will be accessible after checking:
