@@ -1126,6 +1126,18 @@ def cli(
     ):
         xml = cubemx_mcu_db_dir / f"{filename}.xml"
 
+        for v_i in range(len(variants) - 1, -1, -1):
+            _desc, _keywords, _datasheet, _flash, _ram, refname, _package = variants[
+                v_i
+            ]
+
+            if any(fnmatch.fnmatch(refname, pattern) for pattern in ignore_devices):
+                tqdm.tqdm.write(f"Skipping device from ignore list {refname}.")
+                variants.pop(v_i)
+
+        if len(variants) == 0:
+            continue
+
         desc, keywords, datasheet_base, flash, ram, refname, package = variants[0]
 
         if len(variants) == 1:
@@ -1159,10 +1171,6 @@ def cli(
             # These are RF SoMs that for some reason has an STM32 PN and ended
             # up in features.xml. Ignore them.
             tqdm.tqdm.write(f"Skipping RF SoM {refname}.")
-            continue
-
-        if any(fnmatch.fnmatch(refname, pattern) for pattern in ignore_devices):
-            tqdm.tqdm.write(f"Skipping device from ignore list {refname}.")
             continue
 
         dev = Device(xml)
