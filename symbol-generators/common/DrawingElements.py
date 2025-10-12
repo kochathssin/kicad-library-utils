@@ -19,6 +19,7 @@
 
 from copy import deepcopy
 from enum import Enum
+from itertools import chain
 
 import kicad_sym
 from Point import Point
@@ -516,101 +517,69 @@ class DrawingText:
 
 
 class Drawing:
-    def __init__(self):
+    def __init__(self, unit=None):
         self.arc = []
         self.circle = []
         self.text = []
         self.rectangle = []
         self.polyline = []
         self.pins = []
+        self.unit = unit
 
-    def __appendDrawing(self, drawing):
-        for arc in drawing.arc:
-            self.arc.append(arc)
-
-        for circle in drawing.circle:
-            self.circle.append(circle)
-
-        for text in drawing.text:
-            self.text.append(text)
-
-        for rectangle in drawing.rectangle:
-            self.rectangle.append(rectangle)
-
-        for polyline in drawing.polyline:
-            self.polyline.append(polyline)
-
-        for pin in drawing.pins:
-            self.pins.append(pin)
+    def all_elements(self):
+        yield from chain(
+            self.arc, self.circle, self.text, self.rectangle, self.polyline, self.pins
+        )
 
     def append(self, obj):
-        if isinstance(obj, DrawingArc):
-            self.arc.append(obj)
-        elif isinstance(obj, DrawingCircle):
-            self.circle.append(obj)
-        elif isinstance(obj, DrawingText):
-            self.text.append(obj)
-        elif isinstance(obj, DrawingRectangle):
-            self.rectangle.append(obj)
-        elif isinstance(obj, DrawingPolyline):
-            self.polyline.append(obj)
-        elif isinstance(obj, DrawingPin):
-            self.pins.append(obj)
-        elif isinstance(obj, Drawing):
-            self.__appendDrawing(obj)
-        else:
-            TypeError(
-                "trying to append an illegal type to Drawing. Maybe something is not"
-                " yet implemented."
-            )
+        if self.unit is not None:
+            if hasattr(obj, "unit_idx"):
+                obj.unit_idx = self.unit
 
-    def mapOnAll(self, function, **kwargs):
-        for element in self.arc:
-            fp = getattr(element, function)
-            fp(**kwargs)
-
-        for element in self.circle:
-            fp = getattr(element, function)
-            fp(**kwargs)
-
-        for element in self.text:
-            fp = getattr(element, function)
-            fp(**kwargs)
-
-        for element in self.rectangle:
-            fp = getattr(element, function)
-            fp(**kwargs)
-
-        for element in self.polyline:
-            fp = getattr(element, function)
-            fp(**kwargs)
-
-        for element in self.pins:
-            fp = getattr(element, function)
-            fp(**kwargs)
+        match obj:
+            case DrawingArc():
+                self.arc.append(obj)
+            case DrawingCircle():
+                self.circle.append(obj)
+            case DrawingText():
+                self.text.append(obj)
+            case DrawingRectangle():
+                self.rectangle.append(obj)
+            case DrawingPolyline():
+                self.polyline.append(obj)
+            case DrawingPin():
+                self.pins.append(obj)
+            case Drawing():
+                for elem in obj.all_elements():
+                    self.append(elem)
+            case _:
+                raise TypeError(
+                    "trying to append an illegal type to Drawing. Maybe something is not"
+                    " yet implemented."
+                )
 
     def translate(self, distance, apply_on_copy=False):
         obj = self if not apply_on_copy else deepcopy(self)
-
-        obj.mapOnAll("translate", distance=distance)
+        for elem in obj.all_elements():
+            elem.translate(distance)
         return obj
 
     def rotate(self, angle, origin={"x": 0, "y": 0}, apply_on_copy=False):
         obj = self if not apply_on_copy else deepcopy(self)
-
-        obj.mapOnAll("rotate", angle=angle, origin=origin)
+        for elem in obj.all_elements():
+            elem.rotate(angle, origin)
         return obj
 
     def mirrorHorizontal(self, apply_on_copy=False):
         obj = self if not apply_on_copy else deepcopy(self)
-
-        obj.mapOnAll("mirrorHorizontal")
+        for elem in obj.all_elements():
+            elem.mirrorHorizontal()
         return obj
 
     def mirrorVertical(self, apply_on_copy=False):
         obj = self if not apply_on_copy else deepcopy(self)
-
-        obj.mapOnAll("mirrorVertical")
+        for elem in obj.all_elements():
+            elem.mirrorVertical()
         return obj
 
     def updatePinNumber(
@@ -730,7 +699,7 @@ class Drawing:
             poly.fill_type = p.fill
             symbol.polylines.append(poly)
 
-        symbol.unit_count = 1
+        symbol.unit_count = max(self.unit, symbol.unit_count)
         symbol.demorgan_count = 1
 
 

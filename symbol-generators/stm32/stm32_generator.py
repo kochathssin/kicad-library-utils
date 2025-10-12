@@ -3,7 +3,6 @@
 import atexit
 import fnmatch
 import json
-import math
 import os
 import pathlib
 import re
@@ -11,11 +10,11 @@ import subprocess
 import sys
 import warnings
 from collections import defaultdict
-from dataclasses import dataclass, field
-from itertools import groupby
+from dataclasses import dataclass
 
 import click
 import tqdm
+import yaml
 from bs4 import BeautifulSoup
 
 common = os.path.abspath(
@@ -31,8 +30,11 @@ if common not in sys.path:
     sys.path.insert(0, common)
 
 import kicad_sym
-from DrawingElements import Drawing, DrawingPin, DrawingRectangle, ElementFill
-from Point import Point
+from chip_symbols import ChipPin, ChipSymbol, pinkey, split_pin_groups_by_name
+
+power_domain_data = []
+for yaml_fn in pathlib.Path(__file__).parent.glob("power_domains_*.yml"):
+    power_domain_data.extend(yaml.load(yaml_fn.read_bytes(), Loader=yaml.Loader))
 
 # Device which appear in the CubeMX chip database, but do not seem to be orderable, or which we do not want to include
 # for other reasons.
@@ -67,48 +69,36 @@ datasheet_fixups = {
 _PINNAME_MATCH = re.compile("[^ /-]*(-$)?")
 
 
-def pinkey(pin):
-    """Split pin name into alphabetic and numeric parts and parse numeric parts, for
-    sorting. Example:
-
-    'DDR1_DQ15B' -> ('DDR', 1, '_DQ', 15, 'B')
-    """
-    return tuple(
-        [
-            int(num) if num else char
-            for num, char in re.findall("([0-9]+)|([^0-9]+)", pin.name)
-        ]
-    )
-
-
-@dataclass
-class DataPin:
-    num: str  # may also be an BGA pin coordinate
-    name: str
-    pintype: str
-    altfuncs: list = field(default_factory=list)
-    graphical_type: str = "other"
-    electrical_type: str = "input"
-
+@dataclass(eq=False)
+class STM32Pin(ChipPin):
     def __post_init__(self):
         # Maps regex for {XML pintype}/{XML pin name} to {graphical}/{electrical} type.
         # Graphical type is used by this script further down to determine placement,
         # and electrical type is saved in the symbol for KiCad's electrical rule check.
         type_lookup = {
             r"(Power|MonoIO)/VREF": "special_power/input",
-            r"Power/VCAP": "vcap/power_output",
-            r"Power/(VDD|VBAT|VLCD)": "vdd/power_input",
-            r"Power/VSS": "vss/power_input",
-            r"Power/VFB": "other/input",
+            r"Power/VLX(SMPS|SD)": "special_power/passive",
+            r"Power/VR_PA": "vdd/power_output",
+            r"Power/VDDQ_?DDR": "vdd/power_output",
             r"Power/VLCD": "vdd/power_output",
+            r".*/BYPASS_REG.*": "other/input",
+            r"Power/V[0-9]*(CAP)": "vcap/power_output",
+            r"Power/([AD]?VDD|VBAT).*": "vdd/power_input",
+            r"Power/V[0-9]+(PHYHS|SMPS)": "vdd/power_input",
+            r"Power/VSS": "vss/power_input",
+            # EXTGND is not super clear, but seems to be related to RF grounding
+            # https://electronics.stackexchange.com/questions/753069/stm32wl-cannot-find-what-extgnd-pin-is-or-does
+            r"Power/EXTGND": "extgnd/power_input",
+            r"Power/VFB": "other/input",
             r"Power/REGOFF": "other/input",
+            r"Power/RSTN": "other/input",
             r"Power/RFU": "nc/nc",
             r"Power/PDR_ON": "other/input",
             r"Power/PWR_(ON|LP)": "other/output",
             r"Power/IRROFF": "other/input",
             r"Power/NPOR": "other/input",
             r"I/O/PWR_CPU_ON": "other/output",
-            r"Power/": "special_power/power_input",
+            r"Power/": "power/power_input",
             r"(I/O|MonoIO)/(.*-)?OSC_(IN|OUT)": "clock/input",
             r"I/O/(OPAMP|AOP).*": "other/input",
             r"I/O": "port/bidir",
@@ -135,32 +125,6 @@ class DataPin:
                 break
         else:
             self.graphical_type = "other"
-
-    def draw(self, pin_length=200, direction="left", x=0, y=0, visible=True):
-        visibility = (
-            DrawingPin.PinVisibility.VISIBLE
-            if visible
-            else DrawingPin.PinVisibility.INVISIBLE
-        )  # NOQA
-        orientation = getattr(DrawingPin.PinOrientation, direction.upper())
-        el_type = getattr(
-            DrawingPin.PinElectricalType, f"EL_TYPE_{self.electrical_type.upper()}"
-        )
-
-        # invisible stacked power pins should have passive electrical type or the linter gets angry
-        if self.electrical_type == "power_input" and not visible:
-            el_type = DrawingPin.PinElectricalType.EL_TYPE_PASSIVE
-
-        return DrawingPin(
-            Point(x, y),
-            self.num,
-            orientation=orientation,
-            visibility=visibility,
-            pin_length=pin_length,
-            name=self.name,
-            altfuncs=self.altfuncs,
-            el_type=el_type,
-        )
 
 
 class Device:
@@ -675,7 +639,7 @@ class Device:
                     )
 
             name = _PINNAME_MATCH.match(name).group()
-            pins_by_number[pos].append(DataPin(pos, name, pintype, altfuncs))
+            pins_by_number[pos].append(STM32Pin(pos, name, pintype, altfuncs))
 
         # If this part has a power pad, we have to add it manually
         if (
@@ -688,7 +652,7 @@ class Device:
             # Create power pad pin
             if powerpinnumber not in pins_by_number:
                 pins_by_number[powerpinnumber].append(
-                    DataPin(powerpinnumber, "VSS", "Power")
+                    STM32Pin(powerpinnumber, "VSS", "Power")
                 )
 
         # Merge pins where multiple pins of the die are bonded out to a single pin on the package.
@@ -710,7 +674,7 @@ class Device:
                                 f"{func.name} ({pin.name})", func.etype, func.shape
                             )
                         )
-                merged = DataPin(
+                merged = STM32Pin(
                     pos,
                     "/".join(pin.name for pin in pin_list),
                     pin_list[0].pintype,
@@ -718,225 +682,187 @@ class Device:
                 )
                 self.pins.append(merged)
 
-    def create_symbol(self, lib, keywords, desc, datasheet):
-        # Make the symbol
-        self.symbol = kicad_sym.KicadSymbol.new(
-            self.name,
-            lib.filename,
-            "U",
-            self.footprint,
-            datasheet,
-            keywords,
-            desc,
-            self.footprint_filters,
+    def create_symbol_monolithic(self, lib, keywords, desc, datasheet):
+        symbol = ChipSymbol(
+            self.name, self.footprint, self.footprint_filters, desc, datasheet, keywords
         )
+        symbol.pins += self.pins
+        symbol.stack_pins_by_name("vss")
 
-        lib.symbols.append(self.symbol)
-
-        # Draw the symbol
-        self.draw_symbol()
-
-    def draw_symbol(self):
-        pin_length = 100 if all(len(pin.num) < 3 for pin in self.pins) else 200
-
-        pins = defaultdict(lambda: [])
         # Classify pins
-        for pin in self.pins:
-            pins[pin.graphical_type].append(pin)
-
-        pins = defaultdict(
-            lambda: [], {k: sorted(v, key=pinkey) for k, v in pins.items()}
+        symbol.assign_pins_by_type(
+            left=["reset", "boot", "special_power", "clock", "other"]
         )
+        monoio = list(symbol.pins_of_type("monoio"))
+        symbol.pins_left.extend(
+            split_pin_groups_by_name(
+                monoio,
+                [
+                    "DDR_BA.*",
+                    "DDR_A.*",
+                    "DDR_DQM.*",
+                    "DDR_DQS.*",
+                    "DDR_DQ.*",
+                    "DDR_.*",
+                    "DSI.*",
+                    "CSI.*",
+                    "LVDS.*",
+                    "JTCK|JTDI|JTDO|JTMS|NJTRST",
+                    "USB.*|OTG.*|UCPD.*|USBH.*|USB3.*",
+                    "ANA.*",
+                ],
+            )
+        )
+        for pin in monoio:
+            symbol.pins.remove(pin)
 
-        def split_groups(pins, expr=r".*"):
-            """Split pin list by either a regex or a list of regexes.
-
-            If a single regex is given: Split list into one group for each distinct match value.
-            E.g. for input P1A, P1B, P2A, P2B:
-
-            'P.' -> [P1A, P1B], [P2A, P2B]
-
-            If a list of regexis is given: Split the list into one group for each matching regex.
-            e.g. for input USB_DP, USB_DM, ANA0, ANA1:
-
-            ['USB.*', 'ANA.*'] -> [USB_DP, USB_DM], [ANA0, ANA1]
-            """
-            if isinstance(expr, str):
-                pins = sorted(
-                    ((re.match(expr, pin.name).group(0), pin) for pin in pins),
-                    key=lambda e: e[0],
-                )
-            else:
-                expr = [re.compile(e) for e in [*expr, r".*"]]
-
-                def match_pin(pin):
-                    return next(
-                        i for i, e in enumerate(expr) if e.fullmatch(pinkey(pin)[0])
-                    )
-
-                pins = sorted(
-                    ((match_pin(pin), pin) for pin in pins), key=lambda e: e[0]
-                )
-            return [
-                [e for key, e in group]
-                for _key, group in groupby(pins, key=lambda e: e[0])
-            ]
-
-        monoio_groups = [
-            "DDR_BA.*",
-            "DDR_A.*",
-            "DDR_DQM.*",
-            "DDR_DQS.*",
-            "DDR_DQ.*",
-            "DDR_.*",
-            "JTCK|JTDI|JTDO|JTMS|NJTRST",
-            "USB.*|OTG.*",
-            "PDR.*|BYPASS_REG.*",
-            "ANA.*",
-        ]
-        left = [
-            pins["reset"],
-            pins["boot"],
-            pins["special_power"],
-            pins["clock"],
-            pins["other"],
-            *split_groups(pins["monoio"], monoio_groups),
-            pins["vcap"],
-        ]
-
-        unhandled = [
-            pin.name for pin in pins["port"] if not re.match("P[A-Z][0-9]+", pin.name)
-        ]
-        if unhandled:
+        if unhandled := [
+            pin.name
+            for pin in symbol.pins_of_type("port")
+            if not re.match("P[A-Z][0-9]+", pin.name)
+        ]:
             warnings.warn("Unhandled I/O pin name(s):" + " ".join(unhandled))
+
         # Split IO port pins in spaced groups by port number (i.e. PB0...15 [space] PC0...15 ...)
-        right = split_groups(pins["port"], r"P.|.*")
+        port_pins = list(symbol.pins_of_type("port"))
+        for pin in port_pins:
+            symbol.pins.remove(pin)
 
-        # [[1,2,3],[],[],[4,5,6],[7,8,9],[]] ->  [1, 2, 3, None, 4, 5, 6, None, 7, 8, 9]
-        def spaced(groups) -> list:
-            return [
-                e
-                for group in groups
-                for alt in [group, [None]]
-                for e in alt
-                if group
-            ][:-1]  # fmt: skip
+        symbol.add_groups_balanced(split_pin_groups_by_name(port_pins, r"P.|.*"))
 
-        def spaced_len(lst) -> int:
-            return len(spaced(lst))
+        # VCAP pins should always be at the bottom of the symbol to make drawing the caps to ground easier.
+        symbol.assign_pins_by_type(left=["vcap"])
+        symbol.assign_pins_by_type(top=["vdd"], bottom=["vss"])
+        symbol.assign_pins_by_type(bottom=["extgnd"])
 
-        # Balance out pins on left and right sides
-        while spaced_len(left) < spaced_len(right[:-1]):
-            left.insert(-1, right.pop())  # insert before VCAP pin group
-
-        # Calculate height of the symbol
-        box_height = max(spaced_len(left), spaced_len(right)) * 100 + 300
-
-        # Calculate the width of the symbol
-        # Newstroke at font size 50 mil has characters around 50 mil width.
-        def name_width(pins) -> int:
-            return max(len(p.name) * 47 for p in pins if p) if pins else 0
-
-        spaced_left, spaced_right = spaced(left), spaced(right)
-        name_width_sides = name_width(spaced_left + spaced_right)
-
-        stacked_vss = {
-            key: list(group)
-            for key, group in groupby(pins["vss"], lambda pin: pin.name)
-        }
-        # this depends on dict being ordered
-        pins["vss"] = [group[0] for group in stacked_vss.values()]
-
-        spaced_top, spaced_bottom = pins["vdd"], pins["vss"]
-        top_width, bottom_width = len(spaced_top) * 100, len(spaced_bottom) * 100
-        pin_width_top_bottom = max(top_width, bottom_width)
-
-        box_width = (
-            math.ceil(
-                (name_width_sides + pin_width_top_bottom + name_width_sides + 100) / 200
+        if any(pin for pin in symbol.pins if pin.graphical_type != "nc"):
+            raise ValueError(
+                "Unhandled pin type(s):",
+                [(p.name, p.graphical_type, p.electrical_type) for p in symbol.pins],
             )
-            * 200
-        )
 
-        drawing = Drawing()
-        drawing.append(
-            DrawingRectangle(
-                Point(0, 0),
-                Point(box_width, box_height),
-                unit_idx=0,
-                fill=ElementFill.FILL_BACKGROUND,
+        return symbol.save(lib)
+
+    def create_symbol_split(self, lib, keywords, desc, datasheet):
+        tqdm.tqdm.write(
+            f"===================================== {self.name} ====================================="
+        )
+        symbol = ChipSymbol(
+            self.name, self.footprint, self.footprint_filters, desc, datasheet, keywords
+        )
+        symbol.pins += self.pins
+        symbol.stack_pins_by_name("vss")
+
+        pin_domain_groups = []
+        for dom in power_domain_data:
+            if any(re.fullmatch(expr, self.name) for expr in dom["matches"]):
+                pin_domain_groups = dom["domains"]
+                break
+        else:
+            tqdm.tqdm.write(
+                f"\033[91mNo I/O power mapping for device {self.name}.\033[0m"
             )
-        )
 
-        for i, pin in enumerate(spaced_left, start=2):
-            if pin:
-                drawing.append(
-                    pin.draw(pin_length, "right", x=-pin_length, y=box_height - i * 100)
+        # Classify pins
+        with symbol.unit("Auxiliary") as misc_unit:
+            tqdm.tqdm.write(f"unit={misc_unit} misc")
+            # leave power pins on top/bottom for later, we need to first take out IO power domain supplies.
+            symbol.assign_pins_by_type(
+                left=["reset", "boot", "special_power", "clock", "other"],
+                top=[],
+                bottom=[],
+                unit=misc_unit,
+            )
+
+        for unit_name, monoio_regex, power_domain in [
+            ("DSI/LVDS", r"DSI.*|LVDS.*", r"VDD.*(DSI|LVDS).*"),
+            ("JTAG", r"(JTCK|JTDI|JTDO|JTMS|NJTRST)", None),
+            (
+                "USB/PCIE",
+                r"USB.*|OTG.*|UCPD.*|USBH.*|USB3.*|COMBOPHY.*|PCIE.*",
+                r"VDD.*(USB|COMBOPHY|UCPD).*",
+            ),
+            ("CSI", r"CSI.*", r"VDD_?CSI.*"),
+            (
+                "DDR",
+                r"DDR_BA.*|DDR_A.*|DDR_DQM.*|DDR_DQS.*|DDR_DQ.*|DDR_.*",
+                r"VDDQ_?DDR.*",
+            ),
+        ]:
+
+            pins = list(symbol.pins_of_type("monoio", name_regex=monoio_regex))
+            if not monoio_regex.startswith("("):
+                pins = split_pin_groups_by_name(pins, monoio_regex.split("|"))
+
+            if power_domain is not None:
+                power_pins = list(symbol.pins_of_type("vdd", name_regex=power_domain))
+            else:
+                power_pins = []
+
+            if pins:
+                with symbol.unit(unit_name) as unit:
+                    tqdm.tqdm.write(f"{unit=} {monoio_regex}")
+                    symbol.assign_pins(left=pins, top=power_pins, unit=unit)
+
+        # put all other MonoIO pins (e.g. ANA0/1) into the misc unit
+        symbol.assign_pins_by_type(left=["monoio"], top=[], bottom=[], unit=misc_unit)
+
+        if unhandled := [
+            pin.name
+            for pin in symbol.pins_of_type("port")
+            if not re.match("P[A-Z][0-9]+", pin.name)
+        ]:
+            warnings.warn("Unhandled I/O pin name(s):" + " ".join(unhandled))
+
+        power_pins = list(symbol.pins_of_type("vdd"))
+        port_pins = list(symbol.pins_of_type("port"))
+        port_pin_dict = {pin.name: pin for pin in port_pins}
+        power_domain_pins = set()
+
+        for group in pin_domain_groups:
+            group_pins = [port_pin_dict[name] for name in group["pins"]]
+            group_power_pins = [
+                pin for pin in power_pins if pin.name == group["power_net"]
+            ]
+            power_domain_pins |= set(group_pins)
+            power_domain_pins |= set(group_power_pins)
+            with symbol.unit("PD: " + group["power_net"]) as unit:
+                tqdm.tqdm.write(
+                    f'{unit=} power {group["power_net"]}: {[pin.name for pin in group_pins]}'
                 )
+                symbol.assign_pins(left=group_pins, top=group_power_pins, unit=unit)
 
-        for i, pin in enumerate(spaced_right, start=2):
-            if pin:
-                drawing.append(
-                    pin.draw(
-                        pin_length,
-                        "left",
-                        x=box_width + pin_length,
-                        y=box_height - i * 100,
-                    )
-                )
+        # Split IO port pins in spaced groups by port number (i.e. PB0...15 [space] PC0...15 ...)
+        for group in split_pin_groups_by_name(port_pins, r"P.|.*"):
+            remaining = [pin for pin in group if pin not in power_domain_pins]
+            if remaining:
+                gpio_name = "GPIO " + re.fullmatch(
+                    r"P([A-Z]*)[0-9]*", remaining[0].name
+                ).group(1)
+                with symbol.unit(gpio_name) as unit:
+                    tqdm.tqdm.write(f"{unit=} port {[pin.name for pin in remaining]}")
+                    symbol.assign_pins(left=remaining, unit=unit)
 
-        last_top_x = 0
-        for i, pin in enumerate(spaced_top, start=1):
-            if pin:
-                # memorize position to later put component value here
-                last_top_x = ((box_width - top_width) // 100 // 2 + i) * 100
-                drawing.append(
-                    pin.draw(
-                        pin_length, "down", x=last_top_x, y=box_height + pin_length
-                    )
-                )
+        for pin in port_pins:
+            symbol.pins.remove(pin)
 
-        for i, pin in enumerate(spaced_bottom, start=1):
-            if pin:
-                x = ((box_width - bottom_width) // 100 // 2 + i) * 100
-                drawing.append(pin.draw(pin_length, "up", x=x, y=-pin_length))
+        with symbol.unit("Power") as unit:
+            tqdm.tqdm.write(f"{unit=} vcap/vdd/vss/nc")
+            # VCAP pins should always be at the bottom of the symbol to make drawing the caps to ground easier.
+            symbol.assign_pins_by_type(
+                left=["vcap"], top=["vdd"], bottom=["vss"], unit=unit
+            )
+            symbol.assign_pins_by_type(bottom=["extgnd"], unit=unit)
+            for pin in symbol.pins_of_type("nc"):
+                pin.unit = unit
 
-                if pin.graphical_type == "vss":
-                    for stacked in stacked_vss[pin.name][1:]:
-                        drawing.append(
-                            stacked.draw(
-                                pin_length, "up", x=x, y=-pin_length, visible=False
-                            )
-                        )
+        if any(pin for pin in symbol.pins if pin.graphical_type != "nc"):
+            raise ValueError(
+                "Unhandled pin type(s):",
+                [(p.name, p.graphical_type, p.electrical_type) for p in symbol.pins],
+            )
 
-        for i, pin in enumerate(pins["nc"]):
-            if pin:
-                # x=0 because of https://klc.kicad.org/symbol/s4/s4.6/
-                drawing.append(
-                    pin.draw(pin_length, "right", x=0, y=i * 100, visible=False)
-                )
-
-        # Center the symbol
-        cx, cy = (
-            -math.floor(box_width / 2 / 100) * 100,
-            -math.floor(box_height / 2 / 100) * 100,
-        )
-        drawing.translate(Point(cx, cy))
-
-        property = self.symbol.get_property("Reference")
-        property.set_pos_mil(cx, cy + box_height + 50, 0)
-        property.effects.h_justify = "left"
-
-        property = self.symbol.get_property("Value")
-        property.set_pos_mil(cx + last_top_x + 100, cy + box_height + 50, 0)
-        property.effects.h_justify = "left"
-
-        property = self.symbol.get_property("Footprint")
-        property.set_pos_mil(cx, cy, 0)
-        property.effects.h_justify = "right"
-        property.effects.is_hidden = True
-
-        drawing.appendToSymbol(self.symbol)
+        return symbol.save(lib)
 
 
 @click.command()
@@ -972,6 +898,17 @@ class Device:
     help="Skip generating symbols for which no datasheet could be found",
 )
 @click.option(
+    "--split-symbols/--monolithic-symbols",
+    default=False,
+    help="Generate split symbols with one unit per couple of pins",
+)
+@click.option(
+    "--split-symbol-min-pins",
+    type=int,
+    default=None,
+    help="Generate split symbols for parts with more than this many pins, not counting stacked pins",
+)
+@click.option(
     "--url-cache",
     type=click.Path(file_okay=True, dir_okay=False, path_type=pathlib.Path),
     help="JSON cache file for datasheet URLs",
@@ -991,6 +928,8 @@ def cli(
     skip_without_datasheet,
     http_timeout,
     retry_datasheets,
+    split_symbols,
+    split_symbol_min_pins,
 ):
     soup = BeautifulSoup(
         (cubemx_mcu_db_dir / "families.xml").read_text(), features="xml"
@@ -1121,9 +1060,7 @@ def cli(
 
         return ""
 
-    for filename, variants in tqdm.tqdm(
-        files.items(), desc=pathlib.Path(output_file).stem
-    ):
+    def process_file(filename, variants) -> None:
         xml = cubemx_mcu_db_dir / f"{filename}.xml"
 
         desc, keywords, datasheet_base, flash, ram, refname, package = variants[0]
@@ -1159,11 +1096,11 @@ def cli(
             # These are RF SoMs that for some reason has an STM32 PN and ended
             # up in features.xml. Ignore them.
             tqdm.tqdm.write(f"Skipping RF SoM {refname}.")
-            continue
+            return
 
         if any(fnmatch.fnmatch(refname, pattern) for pattern in ignore_devices):
             tqdm.tqdm.write(f"Skipping device from ignore list {refname}.")
-            continue
+            return
 
         dev = Device(xml)
 
@@ -1173,7 +1110,7 @@ def cli(
                 f"with ST package name {dev.package}, "
                 f"skipping (--skip-without-footprint).\033[0m"
             )
-            continue
+            return
 
         datasheet = verify_datasheet(refname, datasheet_base)
         if not datasheet:
@@ -1181,42 +1118,74 @@ def cli(
                 tqdm.tqdm.write(
                     f"\033[91mNo datasheet for device {dev.name}, skipping (--skip-without-datasheet).\033[0m"
                 )  # NOQA
-                continue
+                return
             else:
                 tqdm.tqdm.write(
                     f"\033[91mDatasheet for {refname} ({dev.name}) not found at {datasheet_base}\033[0m"
                 )
 
-        dev.create_symbol(lib, keywords=keywords, desc=desc, datasheet=datasheet)
+        if split_symbols:
+            symbol = dev.create_symbol_split(
+                lib, keywords=keywords, desc=desc, datasheet=datasheet
+            )
+            syms = [(symbol, "")]
+
+        else:
+            symbol = dev.create_symbol_monolithic(
+                lib, keywords=keywords, desc=desc, datasheet=datasheet
+            )
+            num_pins = sum(1 for pin in symbol.pins if not pin.is_hidden)
+
+            if split_symbol_min_pins is not None and num_pins >= split_symbol_min_pins:
+                symbol.name += "_mono"
+
+                symbol_split = dev.create_symbol_split(
+                    lib, keywords=keywords, desc=desc, datasheet=datasheet
+                )
+                symbol_split.name += "_split"
+                syms = [(symbol, "_mono"), (symbol_split, "_split")]
+
+            else:
+                syms = [(symbol, "")]
 
         if len(variants) > 1:
-            for desc, keywords, datasheet, flash, ram, refname, package in variants:
-                desc = desc.format(flash=flash, ram=ram, package=package)
+            for symbol, name_suffix in syms:
+                for desc, keywords, datasheet, flash, ram, refname, package in variants:
+                    desc = desc.format(flash=flash, ram=ram, package=package)
 
-                derived_symbol = kicad_sym.KicadSymbol.new(
-                    refname,
-                    lib.filename,
-                    "U",
-                    dev.footprint,
-                    datasheet,
-                    keywords,
-                    desc,
-                    dev.footprint_filters,
-                )
+                    derived_symbol = kicad_sym.KicadSymbol.new(
+                        refname + name_suffix,
+                        lib.filename,
+                        "U",
+                        dev.footprint,
+                        datasheet,
+                        keywords,
+                        desc,
+                        dev.footprint_filters,
+                    )
 
-                derived_symbol.extends = dev.name
+                    derived_symbol.extends = symbol.name
 
-                def clone_formatting(dest, src, name):
-                    src, dest = src.get_property(name), dest.get_property(name)
-                    dest.posx = src.posx
-                    dest.posy = src.posy
-                    dest.effects = src.effects
+                    def clone_formatting(dest, src, name):
+                        src, dest = src.get_property(name), dest.get_property(name)
+                        dest.posx = src.posx
+                        dest.posy = src.posy
+                        dest.effects = src.effects
 
-                clone_formatting(derived_symbol, dev.symbol, "Reference")
-                clone_formatting(derived_symbol, dev.symbol, "Value")
-                clone_formatting(derived_symbol, dev.symbol, "Footprint")
+                    clone_formatting(derived_symbol, symbol, "Reference")
+                    clone_formatting(derived_symbol, symbol, "Value")
+                    clone_formatting(derived_symbol, symbol, "Footprint")
 
-                lib.symbols.append(derived_symbol)
+                    lib.symbols.append(derived_symbol)
+
+    for filename, variants in tqdm.tqdm(
+        files.items(), desc=pathlib.Path(output_file).stem
+    ):
+        try:
+            process_file(filename, variants)
+        except Exception as e:
+            tqdm.tqdm.write(f"Error processing {filename}: {e}")
+            raise
 
     lib.write()
 
