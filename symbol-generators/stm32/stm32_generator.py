@@ -181,6 +181,7 @@ class Device:
             "G2": ("Power", "VSS"),
         },
     }
+    _UFQFPN32_NO_POWER_PAD_DEVICES = {"STM32G491K_C-E_Ux", "STM32G4A1KEUx"}
     _POWER_PAD_FIX_PACKAGES = {"UFQFPN32", "UFQFPN48", "VFQFPN36", "VFQFPN68"}
     _FOOTPRINT_MAPPING = {
         "SO8N": (
@@ -635,6 +636,11 @@ class Device:
                     self.footprint_filters = "*"
                     self.footprint = ""
 
+        elif package == "UFQFPN32" and self.name in self._UFQFPN32_NO_POWER_PAD_DEVICES:
+            # Some models don't have thermal pads, and there is no other way to distinguish them
+            self.footprint = "Package_DFN_QFN:UQFN-32_5x5mm_P0.5mm"
+            self.footprint_filters = "*UQFN*5x5mm*P0.5mm*"
+            self.alternate_package_name = "UQFN-32"
         elif package in self._FOOTPRINT_MAPPING:
             self.footprint, self.footprint_filters = self._FOOTPRINT_MAPPING[
                 self.package
@@ -681,7 +687,7 @@ class Device:
         if (
             soup["HasPowerPad"] == "true"
             or self.package in Device._POWER_PAD_FIX_PACKAGES
-        ):
+        ) and self.name not in self._UFQFPN32_NO_POWER_PAD_DEVICES:
             # Read pin count from package name
             packPinCountR = Device._pincount_search.search(self.package)
             powerpinnumber = str(int(packPinCountR.group(1)) + 1)
@@ -1186,6 +1192,8 @@ def cli(
                 tqdm.tqdm.write(
                     f"\033[91mDatasheet for {refname} ({dev.name}) not found at {datasheet_base}\033[0m"
                 )
+        if hasattr(dev, "alternate_package_name"):
+            desc = desc.replace(package, f"{dev.alternate_package_name} ({package})")
 
         dev.create_symbol(lib, keywords=keywords, desc=desc, datasheet=datasheet)
 
