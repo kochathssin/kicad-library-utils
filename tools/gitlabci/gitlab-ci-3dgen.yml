@@ -481,11 +481,11 @@ Potentiometer_THT:
     - .model
 
 #
-# QFN_packages
+# no_lead
 #
-QFN_packages:
+no_lead:
   variables:
-    library: QFN_packages
+    library: no_lead
   extends:
     - .model
 
