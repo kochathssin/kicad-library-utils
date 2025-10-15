@@ -422,7 +422,7 @@ class Rule(KLCRule):
             _result = self._checkKeywordsSpecialCharacters(keywords)
 
             # Tests on tokenized keywords
-            keyword_tokens = self._tokenize_keywords(keywords)
+            keyword_tokens = self._tokenize_keywords(keywords, split_sub_tokens=False)
             _result |= self._checkKeywordFillerWords(keyword_tokens)
 
             # Tests on description and tokenized keywords

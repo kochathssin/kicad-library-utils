@@ -1570,7 +1570,7 @@ class KicadLibrary(KicadSymbolBase):
         for symbol in library.symbols:
 
             cursor = symbol
-            while cursor.extends:
+            while cursor and cursor.extends:
                 if symbol.name == symbol.extends:
                     raise KicadFileFormatError(f"Symbol {symbol.name} extends itself")
 
