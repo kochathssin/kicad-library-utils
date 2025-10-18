@@ -17,13 +17,13 @@ if common not in sys.path:
 import junit
 from kicad_mod import KicadMod
 from print_color import PrintColor
-from rulebase import Verbosity, logError
+from rulebase import Verbosity
 from rules_footprint import get_all_footprint_rules
 from rules_footprint.rule import KLCRule
 
 
 def check_library(
-    filename: str, rules, metrics, junit_suite: junit.JunitTestSuite, args
+    filename: str, rules, junit_suite: junit.JunitTestSuite, args
 ) -> Tuple[int, int]:
     """
     Returns (error count, warning count)
@@ -49,25 +49,19 @@ def check_library(
                 traceback.print_exc()
             return (1, 0)
 
-    if args.rotate != 0:
-        module.rotateFootprint(int(args.rotate))
-        printer.green("rotated footprint by {deg} degrees".format(deg=int(args.rotate)))
-
     junit_case = junit.JunitTestCase(module.name)
     junit_suite.add_case(junit_case)
 
     # check which kind of tests we want to run
     if args.unittest:
-        (ec, wc) = do_unittest(module, rules, metrics)
+        (ec, wc) = do_unittest(module, rules)
     else:
-        (ec, wc) = do_rulecheck(module, rules, metrics, junit_case)
+        (ec, wc) = do_rulecheck(module, rules, junit_case)
     # done checking the footpint
-    metrics.append("{lib}.errors {n}".format(lib=module.name, n=ec))
-    metrics.append("{lib}.warnings {n}".format(lib=module.name, n=wc))
     return (ec, wc)
 
 
-def do_unittest(footprint, rules, metrics) -> Tuple[int, int]:
+def do_unittest(footprint, rules) -> Tuple[int, int]:
     error_count = 0
     m = re.match(r"(\w+)__(.+)__(.+)", footprint.name)
     if not m:
@@ -101,9 +95,7 @@ def do_unittest(footprint, rules, metrics) -> Tuple[int, int]:
     return (error_count, warning_count)
 
 
-def do_rulecheck(
-    module, rules, metrics, junit_case: junit.JunitTestCase
-) -> Tuple[int, int]:
+def do_rulecheck(module, rules, junit_case: junit.JunitTestCase) -> Tuple[int, int]:
     ec = 0
     wc = 0
     first = True
@@ -134,12 +126,6 @@ def do_rulecheck(
             rule.printOutput(printer, verbosity)
 
         if rule.hasErrors:
-            if args.log:
-                lib_name = os.path.basename(os.path.dirname(module.filename)).replace(
-                    ".pretty", ""
-                )
-                logError(args.log, rule.name, lib_name, module.name)
-
             if args.fix:
                 if args.fixmore and rule.needsFixMore:
                     rule.fixmore()
@@ -154,7 +140,7 @@ def do_rulecheck(
                 "Checking footprint '{fp}' - No errors".format(fp=module.name)
             )
 
-    if ((args.fix or args.fixmore) and ec > 0) or args.rotate != 0:
+    if (args.fix or args.fixmore) and ec > 0:
         module.save()
 
     return (ec, wc)
@@ -175,12 +161,6 @@ parser.add_argument(
         " implies --fix!"
     ),
     action="store_true",
-)
-parser.add_argument(
-    "--rotate",
-    help="rotate the whole footprint clockwise by the given number of degrees",
-    action="store",
-    default=0,
 )
 parser.add_argument(
     "-r",
@@ -216,7 +196,6 @@ parser.add_argument(
 parser.add_argument(
     "-e", "--errors", help="Do not suppress fatal parsing errors", action="store_true"
 )
-parser.add_argument("-l", "--log", help="Path to JSON file to log error information")
 parser.add_argument(
     "-w", "--nowarnings", help="Hide warnings (only show errors)", action="store_true"
 )
@@ -225,9 +204,6 @@ parser.add_argument(
     "--unittest",
     help="unit test mode (to be used with test-footprints)",
     action="store_true",
-)
-parser.add_argument(
-    "-m", "--metrics", help="generate a metrics.txt file", action="store_true"
 )
 parser.add_argument(
     "--junit",
@@ -278,24 +254,15 @@ if not files:
 # Sort the files for consistent output
 files.sort()
 
-# now iterate over all files and check them
-metrics = []
-
 junit_suite = junit.JunitTestSuite(name="Footprint KLC Checks", id="klc-fp")
 
+# now iterate over all files and check them
 error_count = 0
 warning_count = 0
 for filename in files:
-    (ec, wc) = check_library(filename, rules, metrics, junit_suite, args)
+    (ec, wc) = check_library(filename, rules, junit_suite, args)
     error_count += ec
     warning_count += wc
-
-# done checking all files
-if args.metrics or args.unittest:
-    metrics_file = open("metrics.txt", "a+")
-    for line in metrics:
-        metrics_file.write(line + "\n")
-    metrics_file.close()
 
 if args.fix:
     printer.light_red(
