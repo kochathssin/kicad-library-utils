@@ -1291,8 +1291,7 @@ class KicadSymbol(KicadSymbolBase):
 
     def get_pins_by_number(self, num) -> Optional[Pin]:
         for pin in self.pins:
-            # @todo num does not exist in pin...
-            if pin.num == str(num):
+            if pin.number == str(num):
                 return pin
         return None
 

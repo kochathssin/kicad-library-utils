@@ -264,7 +264,7 @@ for lib_name in new_libs:
                 pins_missing = 0
                 nc_pins_missing = 0
                 for pin_old in old_sym[symname].pins:
-                    pin_new = new_sym[symname].get_pin_by_number(pin_old.num)
+                    pin_new = new_sym[symname].get_pins_by_number(pin_old.number)
                     if pin_new is None:
                         if pin_old.etype == "no_connect":
                             nc_pins_missing += 1
@@ -280,6 +280,12 @@ for lib_name in new_libs:
                             nc_pins_moved += 1
                         else:
                             pins_moved += 1
+
+                    if pin_old.etype == 'power_in':
+                        for pin in new_sym[symname].pins:
+                            if pin.posx == pin_old.posx and pin.posy == pin_old.posy:
+                                if pin_old.number != pin.number and pin_old.name != pin.name:
+                                    printer.red(f"Moved pin {pin.number} / {pin.name} to a location where previously a different power pin ({pin_old.number} / {pin_old.name}) was. This may lead to exploded chips. '{lib_name}:{symname}'{derived_sym_info}") # NOQA
 
                 if pins_moved > 0 or pins_missing > 0:
                     design_breaking_changes += 1
